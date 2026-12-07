@@ -1,0 +1,6 @@
+/target
+node_modules/
+*.sock
+*.log
+*.bak-*
+.DS_Store

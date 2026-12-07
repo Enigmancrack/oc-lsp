@@ -1,0 +1,206 @@
+# oc-lsp
+
+Teplá LSP diagnostika pro kódovací agenty: Rust CLI, Bun daemon, který drží jazykové servery
+zahřáté, a jedno-souborový plugin pro OpenCode, který server zahřeje ještě před tím, než ho model
+potřebuje.
+
+Tento repozitář nahrazuje soukromé `Enigmancrack/lsp-tools` (skripty v `~/.local/share/lsp-tools`
+a config `~/.config/oc-lsp`) — stejný protokol daemonu, zobecněné cesty, jeden instalátor.
+
+## Jak to funguje — tři vrstvy
+
+| Vrstva | Co to je | Kam se instaluje |
+|---|---|---|
+| **CLI** | `oc-lsp` (Rust, bez runtime závislostí) — `on/off/list/suggest/gc/status` + JSON kontrakty `gate`/`hook` | `~/.local/bin/oc-lsp` |
+| **Daemon** | `lsp-daemon.ts` + `lsp-diag.ts` (Bun) — jeden jazykový server na `(server, kořen projektu)`, komunikace přes unix socket, `lsp-diag <soubor>` | `~/.local/share/oc-lsp/` |
+| **Plugin** | `lsp-activator.ts` (jeden soubor, žádné importy) — přečte prompt, zeptá se `oc-lsp suggest`, zahřeje server na N minut | `~/.config/opencode/plugins/lsp-activator.ts` |
+
+Studený `typescript-language-server` potřebuje ~3–5 s na první diagnostiku (načtení projektu).
+Daemon to zaplatí jednou a pak opakované `lsp-diag` volání odpovídá za ~0,1–0,5 s — to je rozdíl,
+který dělá smyčku „uprav → zkontroluj" pro každý soubor použitelnou i pro agenta.
+
+## Požadavky
+
+- Rust (stable, `cargo`) — staví CLI
+- [Bun](https://bun.sh) ≥ 1.1 — spouští daemon (`$OC_LSP_BUN` nebo `bun` v `PATH`)
+- alespoň jeden jazykový server v `PATH` (např. `pyright-langserver`, `typescript-language-server`)
+
+## Instalace
+
+```bash
+git clone https://github.com/Enigmancrack/oc-lsp.git
+cd oc-lsp
+./install.sh                     # CLI -> ~/.local/bin, daemon + config -> XDG adresáře
+```
+
+Přepínače:
+
+| Přepínač | Účinek |
+|---|---|
+| `--prefix DIR` | instalovat binárku do `DIR` (výchozí `~/.local/bin`) |
+| `--no-plugin` | nekopírovat plugin do OpenCode |
+| `--force` | přepsat existující `servers.json` / `intents.json` / obálku `lsp-diag` |
+| `--dry-run` | jen vypsat, co by se udělalo; nic nezapisuje (ani build, ani kopie) |
+
+Instalátor je idempotentní a nikdy nepoužívá `sudo`. Existující configy nechává být, dokud
+nepředáš `--force`. Zároveň vedle binárky vytvoří malou obálku `lsp-diag`, takže v `PATH` skončí
+`oc-lsp` i `lsp-diag`.
+
+Cesty se ve všech třech vrstvách řeší stejně, vyhrává první shoda:
+
+```text
+data home    $OC_LSP_HOME   -> $XDG_DATA_HOME/oc-lsp   -> ~/.local/share/oc-lsp
+config home  $OC_LSP_CONFIG -> $XDG_CONFIG_HOME/oc-lsp -> ~/.config/oc-lsp
+```
+
+## Rychlý start
+
+```bash
+oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (skóre 6, floor 2)
+oc-lsp on typescript --root ~/projekty/app --ttl 10m   # zahřát na deset minut
+lsp-diag ~/projekty/app/src/app.tsx                    # ~0,2 s místo ~4 s
+oc-lsp list                                            # co je právě teplé
+oc-lsp off typescript                                  # uvolnit
+```
+
+Když nic neběží, první `lsp-diag` si daemon spustí sám.
+
+## Příkazy
+
+| Příkaz | Popis |
+|---|---|
+| `oc-lsp on <server> [--root DIR] [--ttl 10m\|600s\|600] [--json] [--force]` | Zahřeje server pro kořen projektu. Když už server pro ten kořen běží, přeskočí (exit 0, daemona vůbec nebudí), leda `--force`. |
+| `oc-lsp off [<server>] [--all]` | Ukončí jeden server nebo celý pool. |
+| `oc-lsp list [--json]` | Obsah poolu: server, root, pid, idle sekundy, TTL, počet požadavků. |
+| `oc-lsp gc [--json]` | Zahodí záznamy, jejichž proces už nežije. |
+| `oc-lsp suggest "<text>" [--json] [--top N]` | Oskóruje text proti `intents.json` a vypíše nejlepší servery. |
+| `oc-lsp status` | Stav daemona a poolu. |
+| `oc-lsp sleep` | Požádá daemona, aby po vyprázdnění poolu skončil. |
+| `oc-lsp gate` | Kontrakt pro harness: na stdin PreToolUse JSON, na stdout allow/deny. Při pádu serveru na startu je fail-closed. `LSP_GATE=off` vypne. |
+| `oc-lsp hook` | Kontrakt pro harness: na stdin PostToolUse JSON, na stdout diagnostika jako dodatkový kontext. |
+
+### TTL, skip-if-running, `--force`
+
+- `--ttl` bere `600` (sekundy), `600s`, `10m`, `2h`; výchozí 10 minut.
+- Teplý záznam drží minimálně svůj TTL; daemon navíc respektuje `LSP_DAEMON_IDLE_MS`
+  (výchozí 10 min) a po vyprázdnění poolu posedí `LSP_DAEMON_LINGER_MS` (výchozí 60 s).
+- `on` pro už teplý server+root nic nedělá, takže opakování z pluginu nic nestojí. `--force`
+  zahřeje znovu (užitečné po změně configu).
+
+## `servers.json`
+
+`config/servers.example.json` je hotová mapa 41 jazykových serverů, při první instalaci se
+zkopíruje do `<config home>/servers.json`. Commandy jsou holá jména rozřešená přes `PATH`; pokud
+potřebuješ absolutní cestu, klidně ji tam dej.
+
+```json
+{
+  "pyright": { "command": "pyright-langserver", "args": ["--stdio"],
+               "extensionToLanguage": { ".py": "python", ".pyi": "python" } }
+}
+```
+
+Pořadí hledání souboru: `$OC_LSP_SERVERS` → legacy `$LSP_JSON` → `<config home>/servers.json` →
+`./servers.json`.
+
+Prořezávání: smaž záznamy serverů, které nemáš nainstalované, a nech první záznam, jehož
+`extensionToLanguage` pokrývá danou příponu — vyhrává první shoda. Záznam `php` v příkladu
+záměrně chybí (potřebuje `intelephense`, který v běžných jazykových balíčcích není); když si ho
+nainstaluješ, přidej ho zpět.
+
+## `intents.json` a skórování
+
+`config/intents.json` mapuje prompty na servery. `oc-lsp suggest` skóruje takto:
+
+- shoda v `keywords`: **+2**
+- shoda ve `weak`: **+1**
+- server jmenovaný v promptu: **+5** (odemkne i záznamy s `no_auto`)
+- zásah `negative_keywords` potlačí jen server se skóre pod 5
+
+Servery na `settings.score_floor` a výš jsou kandidáti. Plugin navíc aplikuje `settings.cap`
+(servery zahřáté za session), `settings.ttl_minutes` a `settings.cooldown_minutes`.
+
+## Plugin (OpenCode)
+
+`lsp-activator.ts` se věší do session OpenCode:
+
+- `prompt` — zapamatuje si text, který uživatel napsal
+- `context` — jedno rozhodnutí na prompt: `oc-lsp suggest` (limit 1,5 s) → kontroly
+  floor/cooldown/cap → `oc-lsp on <server> --root <worktree> --ttl <n>m` detached + jeden řádek
+  do system promptu
+- `session_end` — vypne, co session zahřála, a orazítkuje cooldown
+
+Režimy a vypínače:
+
+```bash
+export LSP_ACTIVATOR=auto   # auto (výchozí) | hint (jen oznámí) | off
+touch ~/.config/opencode/lsp-activator.off   # tvrdý vypínač, bez restartu
+```
+
+Stav (cooldown + zahřáté servery) leží v `$OC_LSP_STATE` → `$XDG_STATE_HOME/oc-lsp/activator.json`
+→ `~/.local/state/oc-lsp/activator.json`. Log: `<data home>/lsp-activator.log`.
+Plugin je fail-open: chybějící binárka, pomalý `suggest` ani rozbitý stavový soubor nikdy nezablokují
+turn.
+
+## Proměnné prostředí
+
+| Proměnná | Výchozí | Význam |
+|---|---|---|
+| `OC_LSP_HOME` | `$XDG_DATA_HOME/oc-lsp` → `~/.local/share/oc-lsp` | datový adresář: socket, daemon, diag klient, log |
+| `OC_LSP_CONFIG` | `$XDG_CONFIG_HOME/oc-lsp` → `~/.config/oc-lsp` | config: `servers.json`, `intents.json` |
+| `OC_LSP_SOCK` | `<data home>/lsp-daemon.sock` | socket daemona (legacy `LSP_SOCKET` se pořád čte) |
+| `OC_LSP_DAEMON` | `<data home>/lsp-daemon.ts` | skript daemona |
+| `OC_LSP_DIAG` | `<data home>/lsp-diag.ts` | diag klient |
+| `OC_LSP_SERVERS` | `<config home>/servers.json` | mapa serverů (legacy `LSP_JSON` se pořád čte) |
+| `OC_LSP_INTENTS` | `<config home>/intents.json` | mapa intentů |
+| `OC_LSP_LOG` | `<data home>/lsp-daemon.log` | log daemona |
+| `OC_LSP_BUN` | `bun` v `PATH` | bun binárka |
+| `OC_LSP_BIN` | `oc-lsp` v `PATH` | CLI, které volá plugin |
+| `OC_LSP_STATE` | `$XDG_STATE_HOME/oc-lsp` → `~/.local/state/oc-lsp` | stavový adresář pluginu |
+| `LSP_GATE` | ne Nastaveno | `off` vypne PreToolUse gate |
+| `LSP_ACTIVATOR` | `auto` | `auto` / `hint` / `off` |
+| `LSP_DAEMON_IDLE_MS` | `600000` | idle timeout jednoho serveru v poolu |
+| `LSP_DAEMON_LINGER_MS` | `60000` | jak dlouho zůstane prázdný daemon běžet |
+
+## Rozložení po instalaci
+
+```text
+~/.local/bin/oc-lsp                     CLI
+~/.local/bin/lsp-diag                   obálka -> bun <data home>/lsp-diag.ts
+~/.local/share/oc-lsp/lsp-daemon.ts     daemon
+~/.local/share/oc-lsp/lsp-diag.ts       diag klient
+~/.local/share/oc-lsp/{package.json,bun.lock,node_modules}  závislosti daemona (typescript)
+~/.config/oc-lsp/servers.json           jazykové servery
+~/.config/oc-lsp/intents.json           prompt -> server
+~/.config/opencode/plugins/lsp-activator.ts   plugin (leda --no-plugin)
+```
+
+## Řešení problémů
+
+**`daemon nenalezen: … — spusť install.sh`** — chybí skript daemona nebo `bun`. Spusť znovu
+`./install.sh`, nebo nastav `OC_LSP_BUN` na svou bun binárku.
+
+**`bun install` přeskočeno** — při instalaci nebyl bun; daemon poběží, ale chybí `typescript`
+(pro vlastní tooling daemona). Doinstaluj bun a spusť instalaci znovu.
+
+**`konfigurace LSP nenalezena`** — není `servers.json`. Zkopíruj `config/servers.example.json` do
+`<config home>/servers.json`, nebo nastav `OC_LSP_SERVERS`.
+
+**`pro příponu '.xyz' není žádný LSP server`** — přidej do `servers.json` záznam s tou příponou.
+
+**Diagnostika je prázdná nebo stará** — server může publikovat pozdě. Zvedni timeout klienta:
+`lsp-diag --timeout 60000 soubor.ts`. `--no-daemon` porovná se studenou cestou, `-v` ukáže stderr
+serveru.
+
+**Gate blokuje každý edit po pádu serveru** — to je záměr (fail-closed). Oprav binárku/záznam v
+`servers.json`, nebo na jednu session nastav `LSP_GATE=off`.
+
+**Zaseknutý socket po pádu** — daemon si socket při ukončení uklidí; když po zabití zůstal, smaž
+`<data home>/lsp-daemon.sock` (nebo spusť `oc-lsp gc`).
+
+**Plugin nic nedělá** — koukni do `<data home>/lsp-activator.log`, ověř `LSP_ACTIVATOR=auto` a že
+plugin vidí `oc-lsp` v `PATH` (`OC_LSP_BIN` to přebije).
+
+## Licence
+
+MIT — viz [LICENSE](LICENSE).
