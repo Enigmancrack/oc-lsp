@@ -1,0 +1,13 @@
+[package]
+name = "oc-lsp"
+version = "1.0.0"
+edition = "2021"
+description = "Warm LSP diagnostics for coding agents: daemon, CLI, editor hooks"
+license = "MIT"
+repository = "https://github.com/Enigmancrack/oc-lsp"
+readme = "README.md"
+keywords = ["lsp", "diagnostics", "language-server", "agent", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
