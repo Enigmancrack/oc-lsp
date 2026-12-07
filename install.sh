@@ -106,7 +106,14 @@ else
   (cd "$SCRIPT_DIR" && cargo build --release)
 fi
 do_mkdir "$PREFIX"
-do_cp "$SCRIPT_DIR/target/release/oc-lsp" "$PREFIX/oc-lsp" 0755
+# Zápis přes tempfile + rename: `cp` přímo na cíl selže na ETXTBSY, když zrovna
+# běží `oc-lsp gate`/`hook` (LSP gate na každý edit).
+do_bin() { # src dst
+  if [ "$DRY_RUN" = 1 ]; then plan "install $1 -> $2"; else
+    cp "$1" "$2.tmp.$$" && chmod 0755 "$2.tmp.$$" && mv -f "$2.tmp.$$" "$2"
+  fi
+}
+do_bin "$SCRIPT_DIR/target/release/oc-lsp" "$PREFIX/oc-lsp"
 
 # 2) daemon + jeho závislosti do datového adresáře
 do_mkdir "$DATA_HOME"
@@ -159,6 +166,9 @@ if [ -e "$DIAG_WRAPPER" ] && [ "$FORCE" = 0 ]; then
 elif [ "$DRY_RUN" = 1 ]; then
   plan "zápis obálky $DIAG_WRAPPER -> $DATA_HOME/lsp-diag.ts"
 else
+  # Stará instalace dávala symlink; `cat >` by psal přes něj do cíle (starý
+  # lsp-tools/lsp-diag.ts), takže symlink nejdřív sundáme.
+  rm -f "$DIAG_WRAPPER"
   cat >"$DIAG_WRAPPER" <<EOF
 #!/usr/bin/env bash
 # Vygenerováno install.sh — spouští lsp-diag.ts přes bun.
