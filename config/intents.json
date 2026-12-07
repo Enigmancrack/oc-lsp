@@ -1,0 +1,182 @@
+{
+  "_comment": "Scoring for `oc-lsp suggest`: keyword hit = 2, weak hit = 1, explicit server name in the prompt = 5 (the name also unlocks no_auto entries); a negative_keyword wins only when the score stays below 5 and the prompt names the server. Servers scoring >= settings.score_floor are candidates; the plugin arms at most settings.cap per session for settings.ttl_minutes, then cools down for settings.cooldown_minutes. This file is data — delete entries for servers you do not have installed.",
+  "settings": {
+    "score_floor": 2,
+    "cap": 2,
+    "ttl_minutes": 10,
+    "cooldown_minutes": 10,
+    "suggest_timeout_ms": 1500,
+    "skip_if_running": true
+  },
+  "servers": {
+    "pyright": {
+      "keywords": ["python", "pyright", "pytest", "django", "flask", "mypy", "ruff", "pydantic"],
+      "weak": ["py", ".py", "venv", "pandas", "asyncio", "numpy", "pip"],
+      "negative_keywords": ["typescript", "javascript", "react", ".ts", ".tsx"]
+    },
+    "typescript": {
+      "keywords": ["typescript", "javascript", "tsx", "jsx", "react", "node", "nextjs", "nestjs", "npm", "deno", "bun"],
+      "weak": ["ts", "js", ".ts", ".tsx", ".js", ".jsx", "vite", "frontend"],
+      "negative_keywords": ["python", "pyright", ".py", "pytest", "rust"]
+    },
+    "vue": {
+      "keywords": ["vue", "vuejs", "nuxt", "vuetify", "pinia"],
+      "weak": [".vue", "vite", "frontend"],
+      "negative_keywords": ["python", "rust"]
+    },
+    "svelte": {
+      "keywords": ["svelte", "sveltekit"],
+      "weak": [".svelte", "vite", "frontend"],
+      "negative_keywords": ["python", "rust"]
+    },
+    "clangd": {
+      "keywords": ["cpp", "c++", "clang", "clangd", "cmake", "makefile", "gcc", "gdb"],
+      "weak": ["c", "h", "hpp", "cc", "cxx", ".c", ".h", ".cpp", ".hpp"],
+      "negative_keywords": ["python", "rust", "typescript"]
+    },
+    "jdtls": {
+      "keywords": ["java", "spring", "springboot", "maven", "gradle", "junit", "jdk"],
+      "weak": [".java", "jvm", "kotlin"],
+      "negative_keywords": ["python", "rust"],
+      "no_auto": true
+    },
+    "asm-lsp": {
+      "keywords": ["assembly", "assembler", "asm", "nasm", "x86", "x86_64", "riscv", "mips", "arm"],
+      "weak": [".asm", ".s", "syntax", "disassembly"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "bash": {
+      "keywords": ["bash", "shell", "zsh", "sh", "shopt", "shebang"],
+      "weak": ["skript", "script", ".sh", ".bashrc", ".zshrc"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "yaml": {
+      "keywords": ["yaml", "yml", "kubernetes", "k8s", "helm", "ansible", "githubactions"],
+      "weak": [".yaml", ".yml", "manifest", "compose"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "json": {
+      "keywords": ["json", "jsonc", "jsonschema"],
+      "weak": [".json", "schema", "config"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "html": {
+      "keywords": ["html", "htm", "dom", "webpage", "markup"],
+      "weak": [".html", ".htm", "frontend"]
+    },
+    "css": {
+      "keywords": ["css", "scss", "sass", "tailwind", "stylesheet", "stylus"],
+      "weak": [".css", ".scss", "styling", "frontend"],
+      "negative_keywords": ["python"]
+    },
+    "lua": {
+      "keywords": ["lua", "luajit", "neovim", "nvim", "love2d", "luarocks"],
+      "weak": [".lua", "plugin"]
+    },
+    "rust": {
+      "keywords": ["rust", "cargo", "crate", "rustc", "clippy", "tokio", "serde", "axum"],
+      "weak": ["rs", ".rs", "crates.io", "borrow"],
+      "negative_keywords": ["python", "typescript", "javascript"]
+    },
+    "terraform": {
+      "keywords": ["terraform", "hcl", "opentofu", "tofu", "iac"],
+      "weak": [".tf", "infrastructure", "provider"],
+      "negative_keywords": ["python"]
+    },
+    "gopls": {
+      "keywords": ["golang", "gopls", "goroutine", "go.mod", "gomod"],
+      "weak": [".go", "go"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "php": {
+      "keywords": ["php", "laravel", "composer", "symfony"],
+      "weak": [".php", "blade", "artisan"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "zls": {
+      "keywords": ["zig", "zls", "ziglang"],
+      "weak": [".zig", "build.zig"],
+      "negative_keywords": ["python"]
+    },
+    "taplo": {
+      "keywords": ["toml", "taplo"],
+      "weak": [".toml", "cargo.toml", "pyproject"],
+      "negative_keywords": ["python"]
+    },
+    "sqls": {
+      "keywords": ["sql", "postgres", "postgresql", "mysql", "sqlite", "select", "query", "migration"],
+      "weak": [".sql", "database", "index"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "markdown": {
+      "keywords": ["markdown", "readme", "documentation", "changelog", "writeup"],
+      "weak": ["md", ".md", ".markdown", "dokumentace", "poznamky"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "marksman": {
+      "keywords": ["marksman", "obsidian", "wikilink", "backlink", "vault"],
+      "weak": [".md", "note", "poznamka"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "esbonio": {
+      "keywords": ["sphinx", "restructuredtext", "docutils", "esbonio"],
+      "weak": ["rst", ".rst", "docs", "dokumentace"]
+    },
+    "clojure-lsp": {
+      "keywords": ["clojure", "clojurescript", "clj", "edn", "lein", "babashka"],
+      "weak": [".clj", ".cljs", ".edn", "repl"],
+      "negative_keywords": ["python"]
+    },
+    "perlnavigator": {
+      "keywords": ["perl", "perl5", "cpan", "moose"],
+      "weak": [".pl", ".pm", "perlcritic"],
+      "negative_keywords": ["python"]
+    },
+    "fortls": {
+      "keywords": ["fortran", "fortls", "gfortran", "mpi", "hpc"],
+      "weak": [".f90", ".f95", ".f", "numerika"],
+      "negative_keywords": ["python"]
+    },
+    "docker-langserver": {
+      "keywords": ["docker", "dockerfile", "container", "docker-compose", "podman", "buildkit"],
+      "weak": [".dockerfile", "compose", "image", "kontejner"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "vim-language-server": {
+      "keywords": ["vim", "vimscript", "neovim", "vimrc", "nvim"],
+      "weak": [".vim", "plugin", "autocmd"],
+      "negative_keywords": ["python"]
+    },
+    "prisma": {
+      "keywords": ["prisma", "prisma.schema", "orm"],
+      "weak": [".prisma", "migration", "datamodel"],
+      "negative_keywords": ["python"]
+    },
+    "astro": {
+      "keywords": ["astro", "astrojs", "island", "ssr"],
+      "weak": [".astro", "frontend", "vite"],
+      "negative_keywords": ["python"],
+      "no_auto": true
+    },
+    "texlab": {
+      "keywords": ["latex", "tex", "bibtex", "pdflatex", "xelatex", "lualatex"],
+      "weak": [".tex", ".bib", "paper", "clanek"],
+      "negative_keywords": ["python"]
+    },
+    "xml": {
+      "keywords": ["xml", "xsd", "xslt", "lemminx", "plist", "csproj", "svg"],
+      "weak": [".xml", ".xsd", ".svg", "schema"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "biome": {
+      "keywords": ["biome", "biomejs", "formatter", "lint", "prettier", "eslint"],
+      "weak": ["format", "style"],
+      "negative_keywords": ["python", "rust"]
+    },
+    "csharp": {
+      "keywords": ["csharp", "dotnet", "asp.net", "unity", "razor", "nuget", "blazor"],
+      "weak": [".cs", "csproj", "net"],
+      "negative_keywords": ["python", "typescript", "rust"]
+    }
+  }
+}
