@@ -1320,67 +1320,176 @@ struct Suggestion {
     score: i64,
 }
 
-/// Skóre intents: `2*hits(keywords) + 1*hits(weak) + extension_score za příponu`,
-/// +5 za jméno serveru, `-negative_penalty` za negativní shodu.
-/// Negativa jsou relativní (T3a): server vypadne jen když spadne pod `score_floor`.
-/// Meta-guard (T3b): dotaz na stav/vypnutí bez akčního slovesa nevrací nic.
-fn score_intents(intents: &Value, text: &str, top: usize) -> (Vec<Suggestion>, i64) {
+/// Rozpad skóre jednoho serveru — `--explain` ho vypíše, ranking používá `score`.
+#[derive(Debug)]
+struct ScoredCandidate {
+    server: String,
+    keyword_points: i64,
+    weak_points: i64,
+    extension_points: i64,
+    filename_points: i64,
+    name_points: i64,
+    negative_points: i64,
+    priority_points: i64,
+    score: i64,
+    reject: Option<&'static str>,
+}
+
+impl ScoredCandidate {
+    fn has_signal(&self) -> bool {
+        self.keyword_points != 0
+            || self.weak_points != 0
+            || self.extension_points != 0
+            || self.filename_points != 0
+            || self.name_points != 0
+            || self.negative_points != 0
+    }
+}
+
+/// Jeden filename hint za server: `*.py` sedí na koncovku souborového tokenu,
+/// přesný název (`Cargo.toml`, `Dockerfile`) na token nebo slovo v promptu.
+fn filename_hit(
+    text_words: &HashSet<String>,
+    files: &HashSet<String>,
+    filenames: Option<&Value>,
+) -> bool {
+    filenames
+        .and_then(Value::as_array)
+        .map(|items| {
+            items.iter().filter_map(Value::as_str).any(|name| {
+                let folded = fold_ascii(name);
+                match folded.strip_prefix('*') {
+                    Some(suffix) => {
+                        let suffix = if suffix.starts_with('.') {
+                            suffix.to_string()
+                        } else {
+                            format!(".{suffix}")
+                        };
+                        files.iter().any(|token| token.ends_with(&suffix))
+                    }
+                    None => files.contains(&folded) || text_words.contains(&folded),
+                }
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// Ohodnotí všechny servery a u každého si nechá rozpad i důvod vyřazení.
+/// `priority` se přičítá jen kandidátům, kteří už mají kladný signál — jinak by
+/// samotné pořadí serveru armovalo cokoliv. Meta-guard: dotaz na stav/vypnutí
+/// bez akčního slovesa neohodnotí nic.
+fn evaluate_intents(intents: &Value, text: &str) -> (Vec<ScoredCandidate>, i64, bool) {
     let settings = intents.get("settings");
     let floor = setting_i64(settings, "score_floor", 2);
     let ext_score = setting_i64(settings, "extension_score", 3);
     let neg_penalty = setting_i64(settings, "negative_penalty", 1);
+    let filename_score = setting_i64(settings, "filename_score", 4);
+    let priority_weight = setting_i64(settings, "priority_weight", 1);
     let text_words: HashSet<String> = words(text).into_iter().collect();
     let files = file_tokens(text);
     let meta = setting_keywords(settings, "meta_keywords", DEFAULT_META_KEYWORDS);
     let action = setting_keywords(settings, "action_keywords", DEFAULT_ACTION_KEYWORDS);
     if any_kw_hit(&text_words, &meta) && !any_kw_hit(&text_words, &action) {
-        return (Vec::new(), floor);
+        return (Vec::new(), floor, true);
     }
-    let mut out: Vec<Suggestion> = Vec::new();
+    let mut out: Vec<ScoredCandidate> = Vec::new();
     if let Some(servers) = intents.get("servers").and_then(Value::as_object) {
         for (name, cfg) in servers {
             let mentioned = mentions_name(&text_words, name);
-            let mut score = 2 * hits(&text_words, cfg.get("keywords")) as i64;
-            score += hits(&text_words, cfg.get("weak")) as i64;
-            if ext_hit(&files, cfg.get("extensions")) {
-                score += ext_score;
-            }
-            if mentioned {
-                score += 5;
-            }
-            if hits(&text_words, cfg.get("negative_keywords")) > 0 {
-                score -= neg_penalty;
-                if score < floor {
-                    continue;
-                }
-            }
-            if cfg.get("no_auto").and_then(Value::as_bool) == Some(true) && !mentioned {
-                continue;
-            }
-            if score <= 0 {
-                continue;
-            }
-            out.push(Suggestion {
+            let keyword_points = 2 * hits(&text_words, cfg.get("keywords")) as i64;
+            let weak_points = hits(&text_words, cfg.get("weak")) as i64;
+            let extension_points = if ext_hit(&files, cfg.get("extensions")) {
+                ext_score
+            } else {
+                0
+            };
+            let filename_points = if filename_hit(&text_words, &files, cfg.get("filenames")) {
+                filename_score
+            } else {
+                0
+            };
+            let name_points = if mentioned { 5 } else { 0 };
+            let negative_points = if hits(&text_words, cfg.get("negative_keywords")) > 0 {
+                -neg_penalty
+            } else {
+                0
+            };
+            let base = keyword_points
+                + weak_points
+                + extension_points
+                + filename_points
+                + name_points
+                + negative_points;
+            let priority_points =
+                cfg.get("priority").and_then(Value::as_i64).unwrap_or(0) * priority_weight;
+            let reject = if cfg.get("no_auto").and_then(Value::as_bool) == Some(true) && !mentioned
+            {
+                Some("no_auto")
+            } else if negative_points < 0 && base < floor {
+                Some("negative under floor")
+            } else if base <= 0 {
+                Some("below floor / no signal")
+            } else {
+                None
+            };
+            let score = if base > 0 {
+                base + priority_points
+            } else {
+                base
+            };
+            out.push(ScoredCandidate {
                 server: name.clone(),
+                keyword_points,
+                weak_points,
+                extension_points,
+                filename_points,
+                name_points,
+                negative_points,
+                priority_points,
                 score,
+                reject,
             });
         }
     }
-    // Stable sort: stejné skóre drží pořadí z intents.json (primární servery první).
-    out.sort_by(|a, b| b.score.cmp(&a.score));
-    out.truncate(top);
-    (out, floor)
+    (out, floor, false)
 }
 
-/// `oc-lsp suggest "<text>" [--json] [--top <n>]` — vždy exit 0, i bez návrhu.
+/// Seřadí kandidáty bez důvodu vyřazení; stabilní sort drží pořadí z intents.json.
+fn rank_candidates(candidates: Vec<ScoredCandidate>, top: usize) -> Vec<Suggestion> {
+    let mut out: Vec<Suggestion> = candidates
+        .into_iter()
+        .filter(|c| c.reject.is_none())
+        .map(|c| Suggestion {
+            server: c.server,
+            score: c.score,
+        })
+        .collect();
+    out.sort_by(|a, b| b.score.cmp(&a.score));
+    out.truncate(top);
+    out
+}
+
+/// Skóre intents: `2*hits(keywords) + 1*hits(weak) + extension_score za příponu`,
+/// `+filename_score` za filename hint, +5 za jméno serveru, `-negative_penalty` za
+/// negativní shodu a `+priority*priority_weight` pro kandidáty s kladným signálem.
+/// Negativa jsou relativní (T3a): server vypadne jen když spadne pod `score_floor`.
+/// Meta-guard (T3b): dotaz na stav/vypnutí bez akčního slovesa nevrací nic.
+fn score_intents(intents: &Value, text: &str, top: usize) -> (Vec<Suggestion>, i64) {
+    let (candidates, floor, _) = evaluate_intents(intents, text);
+    (rank_candidates(candidates, top), floor)
+}
+
+/// `oc-lsp suggest "<text>" [--json] [--top <n>] [--explain]` — vždy exit 0, i bez návrhu.
 fn cmd_suggest(args: &[String]) {
     let mut parts: Vec<String> = Vec::new();
     let mut as_json = false;
+    let mut explain = false;
     let mut top = 3usize;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--json" => as_json = true,
+            "--explain" => explain = true,
             "--top" => {
                 i += 1;
                 match args.get(i).and_then(|v| v.parse::<usize>().ok()) {
@@ -1408,6 +1517,46 @@ fn cmd_suggest(args: &[String]) {
         for s in &suggestions {
             println!("{} {}", s.server, s.score);
         }
+    }
+    if explain {
+        let (candidates, _, meta_blocked) = evaluate_intents(&intents, &text);
+        print_breakdown(&candidates, floor, meta_blocked, &suggestions);
+    }
+}
+
+/// `--explain`: rozpad skóre všech kandidátů se signálem + důvod vyřazení.
+fn print_breakdown(
+    candidates: &[ScoredCandidate],
+    floor: i64,
+    meta_blocked: bool,
+    picked: &[Suggestion],
+) {
+    println!();
+    println!("score breakdown (floor {floor}):");
+    if meta_blocked {
+        println!("  meta-guard: status/shutdown wording without an action verb — nothing armed");
+        return;
+    }
+    let mut rows: Vec<&ScoredCandidate> = candidates.iter().filter(|c| c.has_signal()).collect();
+    rows.sort_by(|a, b| b.score.cmp(&a.score));
+    for c in rows {
+        let status = match c.reject {
+            Some(reason) => format!("  [skip: {reason}]"),
+            None if picked.iter().any(|p| p.server == c.server) => "  [picked]".to_string(),
+            None => String::new(),
+        };
+        println!(
+            "  {} total={} keyword={} weak={} extension={} filename={} name={} negative={} priority={}{status}",
+            c.server,
+            c.score,
+            c.keyword_points,
+            c.weak_points,
+            c.extension_points,
+            c.filename_points,
+            c.name_points,
+            c.negative_points,
+            c.priority_points,
+        );
     }
 }
 
@@ -1444,7 +1593,7 @@ fn main() {
                 "usage: oc-lsp <gate|hook|status|sleep|on|off|list|suggest|gc>\n  \
                  on <server> [--root <dir>] [--ttl 10m|600s|600] [--json] [--force]\n  \
                  off [<server> | --all]\n  list [--json]\n  gc [--json]\n  \
-                 suggest \"<text>\" [--json] [--top <n>]"
+                 suggest \"<text>\" [--json] [--top <n>] [--explain]"
             );
             std::process::exit(2);
         }
@@ -1753,6 +1902,82 @@ mod tests {
                 "{text:?}: {rows:?}"
             );
         }
+    }
+
+    /// T1: golden eval set — top-1 přesnost na reálném `suggest` pathu a 0 armnutí
+    /// na meta promptech (`expect: null`). Dataset vlastní jiný worker; test ho jen čte.
+    #[test]
+    fn eval_golden_accuracy() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config/eval-prompts.json");
+        let raw = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+        let doc: serde_json::Value =
+            serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {path}: {e}"));
+        let intents = repo_intents();
+        let prompts = doc
+            .get("prompts")
+            .and_then(serde_json::Value::as_array)
+            .expect("eval-prompts.json must carry a prompts array");
+
+        let mut hits = 0usize;
+        let mut total = 0usize;
+        let mut meta_total = 0usize;
+        let mut meta_armed = 0usize;
+        let mut failures: Vec<String> = Vec::new();
+        for prompt in prompts {
+            let text = prompt
+                .get("text")
+                .or_else(|| prompt.get("prompt"))
+                .and_then(serde_json::Value::as_str)
+                .expect("every eval prompt needs text");
+            let expect = prompt
+                .get("expect")
+                .expect("every eval prompt needs expect")
+                .as_str();
+            let (rows, _) = score_intents(&intents, text, 3);
+            match expect {
+                None => {
+                    meta_total += 1;
+                    if !rows.is_empty() {
+                        meta_armed += 1;
+                        failures.push(format!("meta prompt armed: {text:?} -> {rows:?}"));
+                    }
+                }
+                Some(want) => {
+                    total += 1;
+                    let got = rows.first().map(|r| r.server.as_str());
+                    if got == Some(want) {
+                        hits += 1;
+                    } else {
+                        failures.push(format!(
+                            "{text:?} -> want {want}, got {} ({rows:?})",
+                            got.unwrap_or("nothing")
+                        ));
+                    }
+                }
+            }
+        }
+
+        let accuracy = if total == 0 {
+            0.0
+        } else {
+            100.0 * hits as f64 / total as f64
+        };
+        println!(
+            "golden accuracy: {accuracy:.2}% ({hits}/{total}), meta_armed={meta_armed}/{meta_total}"
+        );
+        for line in failures.iter().take(10) {
+            println!("  FAIL {line}");
+        }
+
+        assert!(
+            total >= 120,
+            "eval set needs >= 120 scored prompts, got {total}"
+        );
+        assert_eq!(meta_armed, 0, "meta prompts must arm nothing");
+        assert!(
+            accuracy >= 95.0,
+            "golden top-1 accuracy {accuracy:.2}% < 95.00% ({hits}/{total}); first failures above"
+        );
     }
 
     #[test]

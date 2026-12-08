@@ -162,6 +162,12 @@ keep is reachable from `suggest` as well.
 (earlier releases shipped no `php` entry because `intelephense` is not part of the common
 language packs).
 
+**`ruby` is warm-only.** `ruby-lsp` is a pull-model server: it answers diagnostics only when the
+client asks for them (`textDocument/diagnostic`) and never sends `publishDiagnostics` on its own.
+The daemon implements the push model only, so a one-shot `lsp-diag file.rb` runs into its timeout
+and reports no diagnostics (rc=0, the server itself started fine). Pre-warming `ruby` still helps a
+client that pulls diagnostics; a bare one-shot check will show you nothing on Ruby.
+
 ## `intents.json` and scoring
 
 `config/intents.json` maps prompts to servers. Each record has `keywords` (language, ecosystem and
@@ -221,6 +227,31 @@ What the scoring means in practice:
 | `proč běží pyright` | nothing (meta-guard) |
 | `vypni typescript server` | nothing (meta-guard) |
 | `makefile pro build` | `clangd` 1 — under the floor, so nothing gets armed |
+
+## Evaluation
+
+`config/eval-prompts.json` is the training/eval set for `oc-lsp suggest`: 120+ prompts in Czech and
+English, split by language family. Each entry is `{"text": "...", "expect": "<server>"}`, where
+`expect` is the server the prompt must resolve to at top-1; meta prompts ("why is pyright running",
+"vypni typescript") carry `"expect": null` and must arm nothing. The set covers every server in
+`intents.json` — natural prompts, prompts naming a file extension, prompts with and without Czech
+diacritics, meta prompts, and a negative prompt where another language appears only as context.
+
+The Rust integration test `eval_golden_accuracy` (path built from `env!("CARGO_MANIFEST_DIR")`)
+runs the same scoring function as `suggest` and asserts:
+
+- top-1 accuracy **≥ 95 %**,
+- **0** armed servers on the `"expect": null` meta prompts,
+- the first 10 misses printed to stdout when it fails.
+
+Run it and read the accuracy it prints:
+
+```bash
+cargo test -- --nocapture eval_golden_accuracy
+```
+
+The test always prints `accuracy N%`, so that line is the number to quote after any change to
+`intents.json`; a drop below 95 % or a single armed meta prompt fails the build.
 
 ## Plugin (OpenCode)
 

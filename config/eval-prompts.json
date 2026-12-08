@@ -1,0 +1,715 @@
+{
+  "version": 1,
+  "prompts": [
+    {
+      "text": "oprav chybu v main.py",
+      "prompt": "oprav chybu v main.py",
+      "expect": "pyright"
+    },
+    {
+      "text": "napiš pytest testy pro ten python modul",
+      "prompt": "napiš pytest testy pro ten python modul",
+      "expect": "pyright"
+    },
+    {
+      "text": "refaktoruj ten skript, mypy hlásí chyby",
+      "prompt": "refaktoruj ten skript, mypy hlásí chyby",
+      "expect": "pyright"
+    },
+    {
+      "text": "debuguj importy v tom python projektu, přípona .py",
+      "prompt": "debuguj importy v tom python projektu, přípona .py",
+      "expect": "pyright"
+    },
+    {
+      "text": "oprav chybu v python skriptu",
+      "prompt": "oprav chybu v python skriptu",
+      "expect": "pyright"
+    },
+    {
+      "text": "fix the broken type hints in settings.pyi",
+      "prompt": "fix the broken type hints in settings.pyi",
+      "expect": "pyright"
+    },
+    {
+      "text": "napiš pytest testy pro main.py, typescript neřeš",
+      "prompt": "napiš pytest testy pro main.py, typescript neřeš",
+      "expect": "pyright"
+    },
+    {
+      "text": "zapni basedpyright a zkontroluj main.py",
+      "prompt": "zapni basedpyright a zkontroluj main.py",
+      "expect": "basedpyright"
+    },
+    {
+      "text": "basedpyright reports an error in that python module",
+      "prompt": "basedpyright reports an error in that python module",
+      "expect": "basedpyright"
+    },
+    {
+      "text": "pylsp nevidí importy v tom python projektu",
+      "prompt": "pylsp nevidí importy v tom python projektu",
+      "expect": "pylsp"
+    },
+    {
+      "text": "pylsp cannot resolve imports in this python project",
+      "prompt": "pylsp cannot resolve imports in this python project",
+      "expect": "pylsp"
+    },
+    {
+      "text": "spusť pylsp na app.py",
+      "prompt": "spusť pylsp na app.py",
+      "expect": "pylsp"
+    },
+    {
+      "text": "jedi-language-server mi nedává completion v python souboru",
+      "prompt": "jedi-language-server mi nedává completion v python souboru",
+      "expect": "jedi-language-server"
+    },
+    {
+      "text": "zapni jedi-language-server pro ten python projekt",
+      "prompt": "zapni jedi-language-server pro ten python projekt",
+      "expect": "jedi-language-server"
+    },
+    {
+      "text": "ty jako typechecker hlásí chybu v main.py",
+      "prompt": "ty jako typechecker hlásí chybu v main.py",
+      "expect": "ty"
+    },
+    {
+      "text": "astral ty neprojde na tom python souboru",
+      "prompt": "astral ty neprojde na tom python souboru",
+      "expect": "ty"
+    },
+    {
+      "text": "oprav chybu v react komponentě App.tsx",
+      "prompt": "oprav chybu v react komponentě App.tsx",
+      "expect": "typescript"
+    },
+    {
+      "text": "napiš testy pro ten typescript node modul",
+      "prompt": "napiš testy pro ten typescript node modul",
+      "expect": "typescript"
+    },
+    {
+      "text": "refaktoruj typescript stránky v tom react projektu",
+      "prompt": "refaktoruj typescript stránky v tom react projektu",
+      "expect": "typescript"
+    },
+    {
+      "text": "oprav chybu v index.js v tom node projektu",
+      "prompt": "oprav chybu v index.js v tom node projektu",
+      "expect": "typescript"
+    },
+    {
+      "text": "fix the async await in that typescript tsx component",
+      "prompt": "fix the async await in that typescript tsx component",
+      "expect": "typescript"
+    },
+    {
+      "text": "oprav chybu v react komponentě App.tsx, python backend neřeš",
+      "prompt": "oprav chybu v react komponentě App.tsx, python backend neřeš",
+      "expect": "typescript"
+    },
+    {
+      "text": "oprav chybu ve Vue komponentě App.vue",
+      "prompt": "oprav chybu ve Vue komponentě App.vue",
+      "expect": "vue"
+    },
+    {
+      "text": "napiš nuxt stránku ve vue",
+      "prompt": "napiš nuxt stránku ve vue",
+      "expect": "vue"
+    },
+    {
+      "text": "refaktoruj pinia store v tom vue projektu",
+      "prompt": "refaktoruj pinia store v tom vue projektu",
+      "expect": "vue"
+    },
+    {
+      "text": "oprav chybu v svelte komponentě +page.svelte",
+      "prompt": "oprav chybu v svelte komponentě +page.svelte",
+      "expect": "svelte"
+    },
+    {
+      "text": "napiš runes v sveltekit",
+      "prompt": "napiš runes v sveltekit",
+      "expect": "svelte"
+    },
+    {
+      "text": "eslint hlásí chybu v tom javascript souboru, lint pravidla",
+      "prompt": "eslint hlásí chybu v tom javascript souboru, lint pravidla",
+      "expect": "eslint"
+    },
+    {
+      "text": "uprav eslint config, přidej pravidla pro lint",
+      "prompt": "uprav eslint config, přidej pravidla pro lint",
+      "expect": "eslint"
+    },
+    {
+      "text": "oprav eslint lint pravidla",
+      "prompt": "oprav eslint lint pravidla",
+      "expect": "eslint"
+    },
+    {
+      "text": "oprav chybu v main.cpp",
+      "prompt": "oprav chybu v main.cpp",
+      "expect": "clangd"
+    },
+    {
+      "text": "check the cpp header, gcc fails",
+      "prompt": "check the cpp header, gcc fails",
+      "expect": "clangd"
+    },
+    {
+      "text": "přidej include do headeru v clang projektu",
+      "prompt": "přidej include do headeru v clang projektu",
+      "expect": "clangd"
+    },
+    {
+      "text": "jdtls nevidí maven závislosti",
+      "prompt": "jdtls nevidí maven závislosti",
+      "expect": "jdtls"
+    },
+    {
+      "text": "zapni jdtls pro Main.java",
+      "prompt": "zapni jdtls pro Main.java",
+      "expect": "jdtls"
+    },
+    {
+      "text": "oprav chybu v Main.kt",
+      "prompt": "oprav chybu v Main.kt",
+      "expect": "kotlin"
+    },
+    {
+      "text": "refaktoruj tu kotlin funkci s coroutines",
+      "prompt": "refaktoruj tu kotlin funkci s coroutines",
+      "expect": "kotlin"
+    },
+    {
+      "text": "napiš android obrazovku v kotlinx compose",
+      "prompt": "napiš android obrazovku v kotlinx compose",
+      "expect": "kotlin"
+    },
+    {
+      "text": "oprav chybu v boot.asm",
+      "prompt": "oprav chybu v boot.asm",
+      "expect": "asm-lsp"
+    },
+    {
+      "text": "napiš nasm rutinu pro x86",
+      "prompt": "napiš nasm rutinu pro x86",
+      "expect": "asm-lsp"
+    },
+    {
+      "text": "debuguj nasm assembly rutinu pro riscv",
+      "prompt": "debuguj nasm assembly rutinu pro riscv",
+      "expect": "asm-lsp"
+    },
+    {
+      "text": "oprav chybu ve deploy.sh",
+      "prompt": "oprav chybu ve deploy.sh",
+      "expect": "bash"
+    },
+    {
+      "text": "napiš bash skript na zálohu",
+      "prompt": "napiš bash skript na zálohu",
+      "expect": "bash"
+    },
+    {
+      "text": "refactor this shell script with zsh",
+      "prompt": "refactor this shell script with zsh",
+      "expect": "bash"
+    },
+    {
+      "text": "oprav chybu v tom kubernetes yaml manifestu",
+      "prompt": "oprav chybu v tom kubernetes yaml manifestu",
+      "expect": "yaml"
+    },
+    {
+      "text": "uprav helm chart values.yaml",
+      "prompt": "uprav helm chart values.yaml",
+      "expect": "yaml"
+    },
+    {
+      "text": "fix the githubactions workflow yaml",
+      "prompt": "fix the githubactions workflow yaml",
+      "expect": "yaml"
+    },
+    {
+      "text": "oprav ansible playbook",
+      "prompt": "oprav ansible playbook",
+      "expect": "ansible"
+    },
+    {
+      "text": "add a task to the ansible role",
+      "prompt": "add a task to the ansible role",
+      "expect": "ansible"
+    },
+    {
+      "text": "oprav chybu v ansible inventory",
+      "prompt": "oprav chybu v ansible inventory",
+      "expect": "ansible"
+    },
+    {
+      "text": "oprav chybu v package.json",
+      "prompt": "oprav chybu v package.json",
+      "expect": "json"
+    },
+    {
+      "text": "check tsconfig.json",
+      "prompt": "check tsconfig.json",
+      "expect": "json"
+    },
+    {
+      "text": "oprav chybu v data.json",
+      "prompt": "oprav chybu v data.json",
+      "expect": "json"
+    },
+    {
+      "text": "vysvětli json schema",
+      "prompt": "vysvětli json schema",
+      "expect": "json"
+    },
+    {
+      "text": "oprav chybu v html šabloně index.html",
+      "prompt": "oprav chybu v html šabloně index.html",
+      "expect": "html"
+    },
+    {
+      "text": "refactor that html page",
+      "prompt": "refactor that html page",
+      "expect": "html"
+    },
+    {
+      "text": "oprav chybu ve styles.css",
+      "prompt": "oprav chybu ve styles.css",
+      "expect": "css"
+    },
+    {
+      "text": "oprav scss proměnné ve stylech",
+      "prompt": "oprav scss proměnné ve stylech",
+      "expect": "css"
+    },
+    {
+      "text": "refactor the css grid in that style",
+      "prompt": "refactor the css grid in that style",
+      "expect": "css"
+    },
+    {
+      "text": "zapni css-language-server a zkontroluj theme.css",
+      "prompt": "zapni css-language-server a zkontroluj theme.css",
+      "expect": "css-language-server"
+    },
+    {
+      "text": "css-language-server hlásí chybu v main.scss",
+      "prompt": "css-language-server hlásí chybu v main.scss",
+      "expect": "css-language-server"
+    },
+    {
+      "text": "přidej tailwind utility classes do komponenty",
+      "prompt": "přidej tailwind utility classes do komponenty",
+      "expect": "tailwindcss"
+    },
+    {
+      "text": "nastav tailwindcss v postcss configu",
+      "prompt": "nastav tailwindcss v postcss configu",
+      "expect": "tailwindcss"
+    },
+    {
+      "text": "oprav tailwind utility třídy",
+      "prompt": "oprav tailwind utility třídy",
+      "expect": "tailwindcss"
+    },
+    {
+      "text": "oprav chybu v init.lua",
+      "prompt": "oprav chybu v init.lua",
+      "expect": "lua"
+    },
+    {
+      "text": "napiš neovim lua plugin",
+      "prompt": "napiš neovim lua plugin",
+      "expect": "lua"
+    },
+    {
+      "text": "debug the love2d game in lua",
+      "prompt": "debug the love2d game in lua",
+      "expect": "lua"
+    },
+    {
+      "text": "oprav chybu v main.rs",
+      "prompt": "oprav chybu v main.rs",
+      "expect": "rust"
+    },
+    {
+      "text": "cargo clippy reports an error in that crate",
+      "prompt": "cargo clippy reports an error in that crate",
+      "expect": "rust"
+    },
+    {
+      "text": "refaktoruj tokio server v rust",
+      "prompt": "refaktoruj tokio server v rust",
+      "expect": "rust"
+    },
+    {
+      "text": "oprav chybu v main.rs v tom cargo projektu, python neřeš",
+      "prompt": "oprav chybu v main.rs v tom cargo projektu, python neřeš",
+      "expect": "rust"
+    },
+    {
+      "text": "oprav chybu v main.tf",
+      "prompt": "oprav chybu v main.tf",
+      "expect": "terraform"
+    },
+    {
+      "text": "terraform plan fails on the provider",
+      "prompt": "terraform plan fails on the provider",
+      "expect": "terraform"
+    },
+    {
+      "text": "refaktoruj terraform modul",
+      "prompt": "refaktoruj terraform modul",
+      "expect": "terraform"
+    },
+    {
+      "text": "oprav chybu v main.go",
+      "prompt": "oprav chybu v main.go",
+      "expect": "gopls"
+    },
+    {
+      "text": "write a goroutine in golang",
+      "prompt": "write a goroutine in golang",
+      "expect": "gopls"
+    },
+    {
+      "text": "refaktoruj golang interface",
+      "prompt": "refaktoruj golang interface",
+      "expect": "gopls"
+    },
+    {
+      "text": "oprav chybu v index.php",
+      "prompt": "oprav chybu v index.php",
+      "expect": "php"
+    },
+    {
+      "text": "refaktoruj laravel controller v php",
+      "prompt": "refaktoruj laravel controller v php",
+      "expect": "php"
+    },
+    {
+      "text": "write a composer package for php",
+      "prompt": "write a composer package for php",
+      "expect": "php"
+    },
+    {
+      "text": "oprav chybu v app.rb",
+      "prompt": "oprav chybu v app.rb",
+      "expect": "ruby"
+    },
+    {
+      "text": "write an rspec test for the rails model",
+      "prompt": "write an rspec test for the rails model",
+      "expect": "ruby"
+    },
+    {
+      "text": "refaktoruj gemfile v ruby projektu",
+      "prompt": "refaktoruj gemfile v ruby projektu",
+      "expect": "ruby"
+    },
+    {
+      "text": "oprav chybu v main.zig",
+      "prompt": "oprav chybu v main.zig",
+      "expect": "zls"
+    },
+    {
+      "text": "napiš zig funkci s comptime",
+      "prompt": "napiš zig funkci s comptime",
+      "expect": "zls"
+    },
+    {
+      "text": "debug the ziglang allocator",
+      "prompt": "debug the ziglang allocator",
+      "expect": "zls"
+    },
+    {
+      "text": "oprav chybu v pyproject.toml",
+      "prompt": "oprav chybu v pyproject.toml",
+      "expect": "taplo"
+    },
+    {
+      "text": "Cargo.toml",
+      "prompt": "Cargo.toml",
+      "expect": "taplo"
+    },
+    {
+      "text": "uprav taplo config pro toml",
+      "prompt": "uprav taplo config pro toml",
+      "expect": "taplo"
+    },
+    {
+      "text": "oprav chybu v migraci.sql",
+      "prompt": "oprav chybu v migraci.sql",
+      "expect": "sqls"
+    },
+    {
+      "text": "napiš select query nad postgres",
+      "prompt": "napiš select query nad postgres",
+      "expect": "sqls"
+    },
+    {
+      "text": "debug the sql join in mysql",
+      "prompt": "debug the sql join in mysql",
+      "expect": "sqls"
+    },
+    {
+      "text": "oprav chybu v README.md",
+      "prompt": "oprav chybu v README.md",
+      "expect": "markdown"
+    },
+    {
+      "text": "doplň changelog do README",
+      "prompt": "doplň changelog do README",
+      "expect": "markdown"
+    },
+    {
+      "text": "write a markdown table for the docs",
+      "prompt": "write a markdown table for the docs",
+      "expect": "markdown"
+    },
+    {
+      "text": "oprav wikilink a backlink v poznámkách",
+      "prompt": "oprav wikilink a backlink v poznámkách",
+      "expect": "marksman"
+    },
+    {
+      "text": "link the notes in the obsidian vault",
+      "prompt": "link the notes in the obsidian vault",
+      "expect": "marksman"
+    },
+    {
+      "text": "oprav chybu v index.rst",
+      "prompt": "oprav chybu v index.rst",
+      "expect": "esbonio"
+    },
+    {
+      "text": "sphinx build fails on restructuredtext",
+      "prompt": "sphinx build fails on restructuredtext",
+      "expect": "esbonio"
+    },
+    {
+      "text": "oprav chybu v core.clj",
+      "prompt": "oprav chybu v core.clj",
+      "expect": "clojure-lsp"
+    },
+    {
+      "text": "write a clojure macro",
+      "prompt": "write a clojure macro",
+      "expect": "clojure-lsp"
+    },
+    {
+      "text": "debug the repl in clojurescript",
+      "prompt": "debug the repl in clojurescript",
+      "expect": "clojure-lsp"
+    },
+    {
+      "text": "oprav chybu v script.pl",
+      "prompt": "oprav chybu v script.pl",
+      "expect": "perlnavigator"
+    },
+    {
+      "text": "refactor that perl module, cpan fails",
+      "prompt": "refactor that perl module, cpan fails",
+      "expect": "perlnavigator"
+    },
+    {
+      "text": "oprav chybu v solver.f90",
+      "prompt": "oprav chybu v solver.f90",
+      "expect": "fortls"
+    },
+    {
+      "text": "write a fortran subroutine for mpi",
+      "prompt": "write a fortran subroutine for mpi",
+      "expect": "fortls"
+    },
+    {
+      "text": "oprav chybu v Dockerfile",
+      "prompt": "oprav chybu v Dockerfile",
+      "expect": "docker-langserver"
+    },
+    {
+      "text": "optimize the docker image, add a layer",
+      "prompt": "optimize the docker image, add a layer",
+      "expect": "docker-langserver"
+    },
+    {
+      "text": "oprav docker-compose kontejner",
+      "prompt": "oprav docker-compose kontejner",
+      "expect": "docker-langserver"
+    },
+    {
+      "text": "oprav chybu v .vimrc",
+      "prompt": "oprav chybu v .vimrc",
+      "expect": "vim-language-server"
+    },
+    {
+      "text": "write a vim plugin with autocmd",
+      "prompt": "write a vim plugin with autocmd",
+      "expect": "vim-language-server"
+    },
+    {
+      "text": "oprav chybu v schema.prisma",
+      "prompt": "oprav chybu v schema.prisma",
+      "expect": "prisma"
+    },
+    {
+      "text": "write a prisma migration for the datamodel",
+      "prompt": "write a prisma migration for the datamodel",
+      "expect": "prisma"
+    },
+    {
+      "text": "zapni astro a zkontroluj index.astro",
+      "prompt": "zapni astro a zkontroluj index.astro",
+      "expect": "astro"
+    },
+    {
+      "text": "astro nevidí island komponentu",
+      "prompt": "astro nevidí island komponentu",
+      "expect": "astro"
+    },
+    {
+      "text": "oprav chybu v paper.tex",
+      "prompt": "oprav chybu v paper.tex",
+      "expect": "texlab"
+    },
+    {
+      "text": "latex does not compile, bibtex is missing",
+      "prompt": "latex does not compile, bibtex is missing",
+      "expect": "texlab"
+    },
+    {
+      "text": "oprav chybu v pom.xml",
+      "prompt": "oprav chybu v pom.xml",
+      "expect": "xml"
+    },
+    {
+      "text": "update the xslt template, xsd schema",
+      "prompt": "update the xslt template, xsd schema",
+      "expect": "xml"
+    },
+    {
+      "text": "set up biome formatter and organizeimports",
+      "prompt": "set up biome formatter and organizeimports",
+      "expect": "biome"
+    },
+    {
+      "text": "biome místo prettier, formatter",
+      "prompt": "biome místo prettier, formatter",
+      "expect": "biome"
+    },
+    {
+      "text": "oprav chybu v Program.cs",
+      "prompt": "oprav chybu v Program.cs",
+      "expect": "csharp"
+    },
+    {
+      "text": "write a dotnet test in csharp",
+      "prompt": "write a dotnet test in csharp",
+      "expect": "csharp"
+    },
+    {
+      "text": "refaktoruj aspnet controller",
+      "prompt": "refaktoruj aspnet controller",
+      "expect": "csharp"
+    },
+    {
+      "text": "ahoj, jak se máš",
+      "prompt": "ahoj, jak se máš",
+      "expect": null
+    },
+    {
+      "text": "díky moc, to bylo rychlé",
+      "prompt": "díky moc, to bylo rychlé",
+      "expect": null
+    },
+    {
+      "text": "co teď?",
+      "prompt": "co teď?",
+      "expect": null
+    },
+    {
+      "text": "help me",
+      "prompt": "help me",
+      "expect": null
+    },
+    {
+      "text": "proč běží pyright",
+      "prompt": "proč běží pyright",
+      "expect": null
+    },
+    {
+      "text": "vypni typescript server",
+      "prompt": "vypni typescript server",
+      "expect": null
+    },
+    {
+      "text": "vypni ho, prosím",
+      "prompt": "vypni ho, prosím",
+      "expect": null
+    },
+    {
+      "text": "stav yaml serveru",
+      "prompt": "stav yaml serveru",
+      "expect": null
+    },
+    {
+      "text": "kolik serverů je aktivních",
+      "prompt": "kolik serverů je aktivních",
+      "expect": null
+    },
+    {
+      "text": "restart rust",
+      "prompt": "restart rust",
+      "expect": null
+    },
+    {
+      "text": "why is clangd still running",
+      "prompt": "why is clangd still running",
+      "expect": null
+    },
+    {
+      "text": "disable biome",
+      "prompt": "disable biome",
+      "expect": null
+    },
+    {
+      "text": "zastav ten lua server",
+      "prompt": "zastav ten lua server",
+      "expect": null
+    },
+    {
+      "text": "status lsp démona",
+      "prompt": "status lsp démona",
+      "expect": null
+    },
+    {
+      "text": "napiš mi básničku o podzimu",
+      "prompt": "napiš mi básničku o podzimu",
+      "expect": null
+    },
+    {
+      "text": "přelož tenhle odstavec do angličtiny",
+      "prompt": "přelož tenhle odstavec do angličtiny",
+      "expect": null
+    },
+    {
+      "text": "ještě nic, jen se rozhlížím",
+      "prompt": "ještě nic, jen se rozhlížím",
+      "expect": null
+    },
+    {
+      "text": "díky, už nic nepotřebuju",
+      "prompt": "díky, už nic nepotřebuju",
+      "expect": null
+    }
+  ]
+}

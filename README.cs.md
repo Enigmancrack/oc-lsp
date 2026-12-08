@@ -162,6 +162,12 @@ dosažitelný i přes `suggest`.
 `kotlin`, `ruby` a `php` míří na `kotlin-language-server`, `ruby-lsp` a `phpactor` (starší verze
 záznam `php` záměrně neměly — potřeboval `intelephense`, který v běžných jazykových balíčcích není).
 
+**`ruby` je jen „warm only".** `ruby-lsp` je pull-model server: diagnostiku vrátí jen tehdy, když si
+o ni klient řekne (`textDocument/diagnostic`), sám `publishDiagnostics` neposílá vůbec. Daemon umí
+jen push model, takže jednorázový `lsp-diag soubor.rb` doběhne do timeoutu bez diagnostiky (rc=0,
+server přitom naběhl správně). Zahřátí `ruby` má smysl pro klienta, který si diagnostiku vyžádá
+(pull); holý jednorázový `lsp-diag` na Ruby nic neukáže.
+
 ## `intents.json` a skórování
 
 `config/intents.json` mapuje prompty na servery. Záznam má `keywords` (jména jazyků, ekosystémů a
@@ -219,6 +225,32 @@ Co to znamená v praxi:
 | `proč běží pyright` | prázdno (meta-guard) |
 | `vypni typescript server` | prázdno (meta-guard) |
 | `makefile pro build` | `clangd` 1 — pod floorem, takže se nic nezahřeje |
+
+## Evaluace
+
+`config/eval-prompts.json` je trénovací a evaluační sada pro `oc-lsp suggest`: 120+ promptů česky
+i anglicky, rozdělených po jazykových rodinách. Záznam má tvar
+`{"text": "...", "expect": "<server>"}`, kde `expect` je server, který musí prompt vyhrát na top-1;
+meta prompty („proč běží pyright", „vypni typescript") mají `"expect": null` a nesmí nic zahřát.
+Sada pokrývá všechny servery z `intents.json` — přirozené prompty, prompty s příponou souboru,
+prompty s diakritikou i bez, meta prompty a negativní prompt, kde jiný jazyk figuruje jen jako
+kontext.
+
+Integrační test `eval_golden_accuracy` (Rust, cesta přes `env!("CARGO_MANIFEST_DIR")`) spustí
+stejnou skórovací funkci jako `suggest` a assertuje:
+
+- top-1 přesnost **≥ 95 %**,
+- **0** zahřátých serverů na meta promptech s `"expect": null`,
+- při selhání vypíše prvních 10 chyb na stdout.
+
+Spuštění a vypsaná přesnost:
+
+```bash
+cargo test -- --nocapture eval_golden_accuracy
+```
+
+Test vypisuje `accuracy N%` při každém běhu, takže ten řádek je číslo, které se cituje po každé
+změně `intents.json`; pokles pod 95 % nebo jediný zahřátý meta prompt shodí build.
 
 ## Plugin (OpenCode)
 
