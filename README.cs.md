@@ -56,7 +56,7 @@ config home  $OC_LSP_CONFIG -> $XDG_CONFIG_HOME/oc-lsp -> ~/.config/oc-lsp
 ## Rychlý start
 
 ```bash
-oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (skóre 6, floor 2)
+oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (skóre 12, floor 2)
 oc-lsp on typescript --root ~/projekty/app --ttl 10m   # zahřát na deset minut
 lsp-diag ~/projekty/app/src/app.tsx                    # ~0,2 s místo ~4 s
 oc-lsp list                                            # co je právě teplé
@@ -89,7 +89,7 @@ Když nic neběží, první `lsp-diag` si daemon spustí sám.
 
 ## `servers.json`
 
-`config/servers.example.json` je hotová mapa 41 jazykových serverů, při první instalaci se
+`config/servers.example.json` je hotová mapa 44 jazykových serverů, při první instalaci se
 zkopíruje do `<config home>/servers.json`. Commandy jsou holá jména rozřešená přes `PATH`; pokud
 potřebuješ absolutní cestu, klidně ji tam dej.
 
@@ -104,21 +104,121 @@ Pořadí hledání souboru: `$OC_LSP_SERVERS` → legacy `$LSP_JSON` → `<confi
 `./servers.json`.
 
 Prořezávání: smaž záznamy serverů, které nemáš nainstalované, a nech první záznam, jehož
-`extensionToLanguage` pokrývá danou příponu — vyhrává první shoda. Záznam `php` v příkladu
-záměrně chybí (potřebuje `intelephense`, který v běžných jazykových balíčcích není); když si ho
-nainstaluješ, přidej ho zpět.
+`extensionToLanguage` pokrývá danou příponu — vyhrává první shoda. Každý záznam v ukázkové mapě má
+i protějšek v `intents.json` (unit test hlídá, že množiny sedí), takže server, který si necháš, je
+dosažitelný i přes `suggest`.
+
+### Podporované servery
+
+44 záznamů, všechny v `servers.example.json` i `intents.json`:
+
+| Server | Command | Přípony |
+|---|---|---|
+| `pyright` | `pyright-langserver` | `.py`, `.pyi` |
+| `basedpyright` | `basedpyright-langserver` | `.py`, `.pyi` |
+| `pylsp` | `pylsp` | `.py`, `.pyi` |
+| `jedi-language-server` | `jedi-language-server` | `.py`, `.pyi` |
+| `ty` | `ty` | `.py`, `.pyi` |
+| `typescript` | `typescript-language-server` | `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` |
+| `vue` | `vue-language-server` | `.vue` |
+| `svelte` | `svelteserver` | `.svelte` |
+| `eslint` | `vscode-eslint-language-server` | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.vue`, `.svelte` |
+| `clangd` | `clangd` | `.c`, `.h`, `.cpp`, `.hpp`, `.cc`, `.cxx`, `.hh` |
+| `jdtls` | `jdtls` | `.java` |
+| `kotlin` | `kotlin-language-server` | `.kt`, `.kts` |
+| `asm-lsp` | `asm-lsp` | `.asm`, `.s` |
+| `bash` | `bash-language-server` | `.sh`, `.bash` |
+| `yaml` | `yaml-language-server` | `.yaml`, `.yml` |
+| `ansible` | `ansible-language-server` | `.yaml`, `.yml` |
+| `json` | `vscode-json-language-server` | `.json` |
+| `html` | `vscode-html-language-server` | `.html`, `.htm` |
+| `css` | `vscode-css-language-server` | `.css`, `.scss`, `.sass`, `.less` |
+| `css-language-server` | `css-language-server` | `.css`, `.scss`, `.sass`, `.less` |
+| `tailwindcss` | `tailwindcss-language-server` | `.html`, `.htm`, `.css`, `.scss`, `.less`, `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte` |
+| `lua` | `lua-language-server` | `.lua` |
+| `rust` | `rust-analyzer` | `.rs` |
+| `terraform` | `terraform-ls` | `.tf`, `.tfvars` |
+| `gopls` | `gopls` | `.go` |
+| `php` | `phpactor` | `.php`, `.phtml` |
+| `ruby` | `ruby-lsp` | `.rb`, `.rake`, `.gemspec`, `.ru` |
+| `zls` | `zls` | `.zig` |
+| `taplo` | `taplo` | `.toml` |
+| `sqls` | `sqls` | `.sql` |
+| `markdown` | `vscode-markdown-language-server` | `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdc` |
+| `marksman` | `marksman` | `.mdx` |
+| `esbonio` | `esbonio` | `.rst`, `.rest` |
+| `clojure-lsp` | `clojure-lsp` | `.clj`, `.cljs`, `.cljc`, `.edn` |
+| `perlnavigator` | `perlnavigator` | `.pl`, `.pm`, `.t` |
+| `fortls` | `fortls` | `.f`, `.for`, `.f77`, `.f90`, `.f95`, `.f03`, `.f08` |
+| `docker-langserver` | `docker-langserver` | `.dockerfile`, `.containerfile` |
+| `vim-language-server` | `vim-language-server` | `.vim`, `.vimrc` |
+| `prisma` | `prisma-language-server` | `.prisma` |
+| `csharp` | `csharp-ls` | `.cs` |
+| `astro` | `astro-ls` | `.astro` |
+| `texlab` | `texlab` | `.tex`, `.bib`, `.cls`, `.sty`, `.ltx` |
+| `xml` | `lemminx` | `.xml`, `.xsd`, `.xsl`, `.xslt`, `.csproj`, `.props`, `.targets`, `.plist` |
+| `biome` | `biome` | `.jsonc`, `.json5` |
+
+`kotlin`, `ruby` a `php` míří na `kotlin-language-server`, `ruby-lsp` a `phpactor` (starší verze
+záznam `php` záměrně neměly — potřeboval `intelephense`, který v běžných jazykových balíčcích není).
 
 ## `intents.json` a skórování
 
-`config/intents.json` mapuje prompty na servery. `oc-lsp suggest` skóruje takto:
+`config/intents.json` mapuje prompty na servery. Záznam má `keywords` (jména jazyků, ekosystémů a
+nástrojů), `weak` (slabé signály — žádné přípony), `extensions` (přípony s tečkou),
+`negative_keywords` (jazyky, které server nesmí vyhrát) a volitelně `no_auto` (zahřeje se jen při
+explicitním jmenování).
 
-- shoda v `keywords`: **+2**
-- shoda ve `weak`: **+1**
-- server jmenovaný v promptu: **+5** (odemkne i záznamy s `no_auto`)
-- zásah `negative_keywords` potlačí jen server se skóre pod 5
+`oc-lsp suggest` skóruje každý záznam:
 
-Servery na `settings.score_floor` a výš jsou kandidáti. Plugin navíc aplikuje `settings.cap`
-(servery zahřáté za session), `settings.ttl_minutes` a `settings.cooldown_minutes`.
+| Signál | Body |
+|---|---|
+| shoda v `keywords` (za každé odpovídající klíčové slovo) | **+2** |
+| shoda ve `weak` (za každý token) | **+1** |
+| přípona ze `extensions` odpovídá názvu souboru v promptu, jednou za server | **+3** (`settings.extension_score`) |
+| jméno serveru je v promptu | **+5**, odemkne i záznamy s `no_auto` |
+| shoda v `negative_keywords` | **−1** (`settings.negative_penalty`); záznam vypadne, jen když pak spadne pod `score_floor` |
+
+Bonus za příponu rozhoduje těsné případy: `oprav chybu v main.py` dá `pyright 3` (keyword +2,
+přípona +3), místo aby to sedělo přesně na flooru. Negativ je relativní — už neskóruje na nulu,
+takže smíšený prompt pořád něco vrátí; explicitní jméno (+5) odečet přežije.
+
+**Meta-guard.** Ještě před skórováním: když text obsahuje slovo ze `settings.meta_keywords` (stav,
+„proč to běží", vypnutí/zastavení) **a** zároveň žádné sloveso ze `settings.action_keywords`,
+`suggest` vrátí prázdný seznam a nic se nezahřeje. Akční sloveso guard přebije, takže
+„vypni a oprav typescript" se skóruje normálně.
+
+Kandidáti jsou servery na `settings.score_floor` (výchozí **2**) a výš; plugin navíc aplikuje
+`settings.cap` (servery zahřáté za session), `settings.ttl_minutes` a `settings.cooldown_minutes`.
+
+### `settings`
+
+Výchozí hodnoty jsou v `config/intents.json` a zároveň zabudované v CLI, takže chybějící klíč nevadí:
+
+| Klíč | Výchozí | Význam |
+|---|---|---|
+| `score_floor` | `2` | minimální skóre kandidáta |
+| `extension_score` | `3` | body za jednu shodu přípony, nejvýš jednou za server |
+| `negative_penalty` | `1` | body odečtené za shodu v `negative_keywords` |
+| `meta_keywords` | slova stavu/vypnutí (`vypni`, `stop`, `status`, `proč`, `why`, `running`, …) | bez akčního slovesa blokují zahřátí |
+| `action_keywords` | akční slovesa (`oprav`, `fix`, `refaktor`, `napiš`, `implementuj`, `build`, `review`, …) | přebíjejí meta-guard |
+| `cap` | `2` | servery zahřáté za session (plugin) |
+| `ttl_minutes` | `10` | TTL serveru zahřátého pluginem |
+| `cooldown_minutes` | `10` | jak dlouho se stejný server nezahřívá znovu |
+| `suggest_timeout_ms` | `1500` | limit jednoho `suggest` volání v pluginu |
+| `skip_if_running` | `true` | už teplý server se nezahřívá znovu |
+
+Co to znamená v praxi:
+
+| Prompt | Výsledek |
+|---|---|
+| `oprav chybu v main.py` | `pyright` 3 |
+| `plugins/mcp-activator.ts` | `typescript` 3 |
+| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 3, `pyright` 2 |
+| `kotlin` / `ruby` / `php endpoint` | `kotlin` 7 / `ruby` 7 / `php` 7 |
+| `proč běží pyright` | prázdno (meta-guard) |
+| `vypni typescript server` | prázdno (meta-guard) |
+| `makefile pro build` | `clangd` 1 — pod floorem, takže se nic nezahřeje |
 
 ## Plugin (OpenCode)
 

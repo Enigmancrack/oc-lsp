@@ -113,6 +113,14 @@
     },
     "startupTimeout": 60000
   },
+  "kotlin": {
+    "command": "kotlin-language-server",
+    "extensionToLanguage": {
+      ".kt": "kotlin",
+      ".kts": "kotlin"
+    },
+    "startupTimeout": 60000
+  },
   "asm-lsp": {
     "command": "asm-lsp",
     "extensionToLanguage": {
@@ -241,6 +249,26 @@
     "extensionToLanguage": {
       ".go": "go"
     }
+  },
+  "php": {
+    "command": "phpactor",
+    "args": [
+      "language-server"
+    ],
+    "extensionToLanguage": {
+      ".php": "php",
+      ".phtml": "php"
+    }
+  },
+  "ruby": {
+    "command": "ruby-lsp",
+    "extensionToLanguage": {
+      ".rb": "ruby",
+      ".rake": "ruby",
+      ".gemspec": "ruby",
+      ".ru": "ruby"
+    },
+    "startupTimeout": 60000
   },
   "zls": {
     "command": "zls",

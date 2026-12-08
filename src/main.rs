@@ -10,7 +10,7 @@
 //!   * hook: talks to the warm lsp-daemon socket directly (no python3 + bun
 //!     start-up); falls back to `lsp-diag` when the daemon cannot answer.
 
-use serde_json::{Map, Value, json};
+use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
@@ -33,10 +33,10 @@ const NEVER_GATE_EXT: [&str; 33] = [
     ".bin", ".db", ".sqlite", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".mp3", "",
 ];
 const HOOK_EXT_FALLBACK: [&str; 37] = [
-    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".c", ".h", ".cpp",
-    ".hpp", ".java", ".sh", ".bash", ".zsh", ".json", ".yaml", ".yml", ".toml", ".sql", ".php",
-    ".rb", ".lua", ".md", ".asm", ".s", ".tf", ".zig", ".vue", ".svelte", ".clj", ".pl", ".f90",
-    ".rst", ".vim",
+    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".go", ".rs", ".c", ".h", ".cpp", ".hpp",
+    ".java", ".sh", ".bash", ".zsh", ".json", ".yaml", ".yml", ".toml", ".sql", ".php", ".rb",
+    ".lua", ".md", ".asm", ".s", ".tf", ".zig", ".vue", ".svelte", ".clj", ".pl", ".f90", ".rst",
+    ".vim",
 ];
 
 // ------------------------------------------------------------- path resolution
@@ -55,7 +55,10 @@ fn env_or(key: &str, default: &str) -> String {
 }
 
 fn env_path(key: &str) -> Option<PathBuf> {
-    std::env::var(key).ok().filter(|v| !v.trim().is_empty()).map(PathBuf::from)
+    std::env::var(key)
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .map(PathBuf::from)
 }
 
 fn home_dir() -> PathBuf {
@@ -116,7 +119,10 @@ fn daemon_log() -> PathBuf {
 }
 
 fn env_u64(key: &str, default: u64) -> u64 {
-    std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+    std::env::var(key)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 /// `$OC_LSP_BUN` -> `bun` on PATH.
@@ -256,7 +262,11 @@ fn run_with_timeout(cmd: &mut Command, limit: Duration) -> std::io::Result<Optio
     };
     let stdout = out_t.join().unwrap_or_default();
     let stderr = err_t.join().unwrap_or_default();
-    Ok(status.map(|st| RunOut { code: st.code(), stdout, stderr }))
+    Ok(status.map(|st| RunOut {
+        code: st.code(),
+        stdout,
+        stderr,
+    }))
 }
 
 fn emit(v: &Value) {
@@ -271,7 +281,9 @@ fn read_stdin_json() -> Option<Value> {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 // ------------------------------------------------------------------- gate
@@ -318,7 +330,10 @@ fn cache_path() -> PathBuf {
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 fn read_cache() -> Map<String, Value> {
@@ -348,7 +363,13 @@ fn cache_ok(ext: &str) {
 }
 
 fn gate() {
-    if matches!(std::env::var("LSP_GATE").unwrap_or_default().to_lowercase().as_str(), "off" | "0" | "false") {
+    if matches!(
+        std::env::var("LSP_GATE")
+            .unwrap_or_default()
+            .to_lowercase()
+            .as_str(),
+        "off" | "0" | "false"
+    ) {
         return allow("");
     }
     let Some(data) = read_stdin_json() else {
@@ -391,7 +412,11 @@ fn gate() {
         return; // same as a clean lsp-diag run (exit 0): no output
     }
 
-    let timeout = if ASM_EXT.contains(&ext.as_str()) { ASM_TIMEOUT_MS } else { GATE_TIMEOUT_MS };
+    let timeout = if ASM_EXT.contains(&ext.as_str()) {
+        ASM_TIMEOUT_MS
+    } else {
+        GATE_TIMEOUT_MS
+    };
     let mut cmd = diag_command();
     cmd.arg("--timeout").arg(timeout.to_string()).arg(&path);
     let res = match run_with_timeout(&mut cmd, GATE_SUBPROCESS) {
@@ -403,7 +428,11 @@ fn gate() {
                 GATE_SUBPROCESS.as_secs()
             ));
         }
-        Err(e) => return allow(&format!("LSP gate: lsp-diag failed ({e}) — edit passed through.")),
+        Err(e) => {
+            return allow(&format!(
+                "LSP gate: lsp-diag failed ({e}) — edit passed through."
+            ))
+        }
     };
     let out = match res.stdout.trim() {
         "" => res.stderr.trim().to_string(),
@@ -458,7 +487,12 @@ fn pick_server(servers: &Map<String, Value>, ext: &str) -> Option<String> {
 }
 
 /// Ask the warm daemon directly. `None` = daemon unavailable or refused.
-fn diags_via_daemon(file: &Path, server: &str, timeout_ms: u64, grace_ms: u64) -> Option<Vec<Value>> {
+fn diags_via_daemon(
+    file: &Path,
+    server: &str,
+    timeout_ms: u64,
+    grace_ms: u64,
+) -> Option<Vec<Value>> {
     let sock = daemon_sock();
     let mut stream = UnixStream::connect(&sock).ok()?;
     let limit = Duration::from_millis(timeout_ms + grace_ms + 10_000).min(HOOK_SUBPROCESS);
@@ -487,21 +521,36 @@ fn format_diags(file: &Path, server: &str, diags: &mut [Value]) -> String {
     let mut s = format!("{}  ({server}: {} diagnostik)", file.display(), diags.len());
     for d in diags.iter() {
         let (line, start, end) = (num(d, "line"), num(d, "start"), num(d, "end"));
-        let sev = SEV.get(num(d, "severity") as usize).copied().unwrap_or("info");
+        let sev = SEV
+            .get(num(d, "severity") as usize)
+            .copied()
+            .unwrap_or("info");
         let code = match d.get("code") {
             Some(Value::String(c)) if !c.is_empty() => format!(" [{c}]"),
             Some(Value::Number(c)) => format!(" [{c}]"),
             _ => String::new(),
         };
-        let range = if end > start + 1 { format!("{line}:{start}-{end}") } else { format!("{line}:{start}") };
-        let msg = d.get("msg").and_then(Value::as_str).unwrap_or("").lines().next().unwrap_or("");
+        let range = if end > start + 1 {
+            format!("{line}:{start}-{end}")
+        } else {
+            format!("{line}:{start}")
+        };
+        let msg = d
+            .get("msg")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .lines()
+            .next()
+            .unwrap_or("");
         s.push_str(&format!("\n  {range:<12} {sev:<8} {msg}{code}"));
     }
     s
 }
 
 fn hook() {
-    let Some(data) = read_stdin_json() else { return };
+    let Some(data) = read_stdin_json() else {
+        return;
+    };
     if !data.is_object() {
         return;
     }
@@ -514,7 +563,9 @@ fn hook() {
     if !is_edit_tool(tool) {
         return;
     }
-    let Some(input) = data.get("tool_input").filter(|v| v.is_object()) else { return };
+    let Some(input) = data.get("tool_input").filter(|v| v.is_object()) else {
+        return;
+    };
     let Some(path) = tool_path(input) else { return };
     if !path.is_file() {
         return;
@@ -534,10 +585,17 @@ fn hook() {
     // Fast path: warm daemon over the unix socket.
     if std::env::var("LSP_NO_DAEMON").is_err() {
         if let Some(server) = pick_server(&servers, &ext) {
-            let timeout = if is_asm { ASM_TIMEOUT_MS } else { env_u64("LSP_TIMEOUT_MS", 30_000) };
+            let timeout = if is_asm {
+                ASM_TIMEOUT_MS
+            } else {
+                env_u64("LSP_TIMEOUT_MS", 30_000)
+            };
             let grace = env_u64("LSP_GRACE_MS", 1_200);
             if let Some(mut diags) = diags_via_daemon(&path, &server, timeout, grace) {
-                let errors = diags.iter().filter(|d| d.get("severity").and_then(Value::as_i64) == Some(1)).count();
+                let errors = diags
+                    .iter()
+                    .filter(|d| d.get("severity").and_then(Value::as_i64) == Some(1))
+                    .count();
                 if errors > 0 {
                     report(&format_diags(&path, &server, &mut diags));
                 }
@@ -552,7 +610,9 @@ fn hook() {
         cmd.arg("--timeout").arg(ASM_TIMEOUT_MS.to_string());
     }
     cmd.arg(&path);
-    let Ok(Some(res)) = run_with_timeout(&mut cmd, HOOK_SUBPROCESS) else { return };
+    let Ok(Some(res)) = run_with_timeout(&mut cmd, HOOK_SUBPROCESS) else {
+        return;
+    };
     if res.code != Some(1) {
         return;
     }
@@ -575,11 +635,17 @@ fn daemon_call(req: &Value) -> Option<Value> {
 /// `oc-lsp status` — který server právě nespí (a jak dlouho je idle).
 fn status() {
     let Some(reply) = daemon_call(&json!({"op": "status"})) else {
-        println!("lsp-daemon neběží — všechny LSP servery spí (probudí se prvním lsp-diag voláním).");
+        println!(
+            "lsp-daemon neběží — všechny LSP servery spí (probudí se prvním lsp-diag voláním)."
+        );
         return;
     };
     let idle_s = reply.get("idleMs").and_then(Value::as_u64).unwrap_or(0) / 1000;
-    let entries = reply.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+    let entries = reply
+        .get("entries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     if entries.is_empty() {
         println!("pool prázdný — všechny LSP servery spí (idle timeout {idle_s} s).");
         return;
@@ -677,7 +743,11 @@ fn server_binary(servers: &Map<String, Value>, name: &str) -> Option<String> {
         _ => return None,
     };
     let base = raw.rsplit('/').next().unwrap_or(raw);
-    if base.is_empty() { None } else { Some(base.to_string()) }
+    if base.is_empty() {
+        None
+    } else {
+        Some(base.to_string())
+    }
 }
 
 /// PIDy, které drží náš daemon v poolu (`list` → `pid`) — ty se za „cizí" nepovažují.
@@ -752,7 +822,9 @@ fn find_pid_in_ps(out: &str, target: &str, own: &[u32], self_pid: u32) -> Option
         if toks.len() < 2 {
             continue;
         }
-        let Ok(pid) = toks[0].parse::<u32>() else { continue };
+        let Ok(pid) = toks[0].parse::<u32>() else {
+            continue;
+        };
         if pid == self_pid || own.contains(&pid) {
             continue;
         }
@@ -803,8 +875,16 @@ fn ensure_daemon() -> Result<(), String> {
     if let Some(dir) = log.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let log_out = std::fs::OpenOptions::new().create(true).append(true).open(&log).ok();
-    let log_err = std::fs::OpenOptions::new().create(true).append(true).open(&log).ok();
+    let log_out = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log)
+        .ok();
+    let log_err = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log)
+        .ok();
     let mut cmd = Command::new(&bun);
     cmd.arg(&script)
         .stdin(Stdio::null())
@@ -820,7 +900,10 @@ fn ensure_daemon() -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    Err(format!("lsp-daemon se nepodařilo spustit (log {})", log.display()))
+    Err(format!(
+        "lsp-daemon se nepodařilo spustit (log {})",
+        log.display()
+    ))
 }
 
 /// `oc-lsp on <server> [--root <dir>] [--ttl 10m] [--json] [--force]`
@@ -859,10 +942,14 @@ fn cmd_on(args: &[String]) {
         }
         i += 1;
     }
-    let Some(server) = server else { usage_exit("on: chybí <server>") };
+    let Some(server) = server else {
+        usage_exit("on: chybí <server>")
+    };
     let root_dir = match root {
         Some(dir) => dir,
-        None => std::env::current_dir().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+        None => std::env::current_dir()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
     };
     if !Path::new(&root_dir).is_dir() {
         eprintln!("oc-lsp on: root není adresář: {root_dir}");
@@ -905,12 +992,31 @@ fn cmd_on(args: &[String]) {
         return;
     }
     if reply.get("ok").and_then(Value::as_bool) != Some(true) {
-        eprintln!("oc-lsp on: {}", reply.get("error").and_then(Value::as_str).unwrap_or("neznámá chyba"));
+        eprintln!(
+            "oc-lsp on: {}",
+            reply
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("neznámá chyba")
+        );
         std::process::exit(1);
     }
-    let pid = reply.get("pid").and_then(Value::as_i64).map(|p| p.to_string()).unwrap_or_else(|| "?".into());
-    let root_out = reply.get("root").and_then(Value::as_str).unwrap_or(&root_dir);
-    println!("{} warm root={} pid={} ({})", server, root_out, pid, human_duration(ttl_ms));
+    let pid = reply
+        .get("pid")
+        .and_then(Value::as_i64)
+        .map(|p| p.to_string())
+        .unwrap_or_else(|| "?".into());
+    let root_out = reply
+        .get("root")
+        .and_then(Value::as_str)
+        .unwrap_or(&root_dir);
+    println!(
+        "{} warm root={} pid={} ({})",
+        server,
+        root_out,
+        pid,
+        human_duration(ttl_ms)
+    );
 }
 
 /// `oc-lsp off [<server> | --all]` — bez daemona jen zpráva, exit 0.
@@ -947,7 +1053,13 @@ fn cmd_off(args: &[String]) {
             println!("killed:{killed}");
         }
         Some(reply) => {
-            eprintln!("oc-lsp off: {}", reply.get("error").and_then(Value::as_str).unwrap_or("chyba"));
+            eprintln!(
+                "oc-lsp off: {}",
+                reply
+                    .get("error")
+                    .and_then(Value::as_str)
+                    .unwrap_or("chyba")
+            );
             std::process::exit(1);
         }
         None => println!("lsp-daemon neběží — nic k vypnutí."),
@@ -957,11 +1069,18 @@ fn cmd_off(args: &[String]) {
 /// `oc-lsp list [--json]` — tabulka poolu včetně TTL; daemona nebudí.
 fn cmd_list(args: &[String]) {
     let as_json = args.iter().any(|a| a == "--json");
-    let reply = if daemon_alive() { daemon_call(&json!({"op": "list"})) } else { None };
+    let reply = if daemon_alive() {
+        daemon_call(&json!({"op": "list"}))
+    } else {
+        None
+    };
     if as_json {
         match reply {
             Some(value) => println!("{value}"),
-            None => println!("{}", json!({"ok": true, "entries": [], "idleMs": 0, "daemon": false})),
+            None => println!(
+                "{}",
+                json!({"ok": true, "entries": [], "idleMs": 0, "daemon": false})
+            ),
         }
         return;
     }
@@ -970,19 +1089,29 @@ fn cmd_list(args: &[String]) {
         println!("lsp-daemon neběží — žádný server nespí.");
         return;
     };
-    let entries = reply.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+    let entries = reply
+        .get("entries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     if entries.is_empty() {
         println!("nic");
         return;
     }
-    println!("{:<14} {:<32} {:>6} {:>6} {:>5} {:>5}", "server", "root", "idle", "ttl", "reqs", "docs");
+    println!(
+        "{:<14} {:<32} {:>6} {:>6} {:>5} {:>5}",
+        "server", "root", "idle", "ttl", "reqs", "docs"
+    );
     for e in &entries {
         let ttl = e.get("ttlMs").and_then(Value::as_u64).unwrap_or(0);
         println!(
             "{:<14} {:<32} {:>6} {:>6} {:>5} {:>5}",
             e.get("server").and_then(Value::as_str).unwrap_or("?"),
             e.get("root").and_then(Value::as_str).unwrap_or("?"),
-            format!("{}s", e.get("idleSec").and_then(Value::as_i64).unwrap_or(-1)),
+            format!(
+                "{}s",
+                e.get("idleSec").and_then(Value::as_i64).unwrap_or(-1)
+            ),
             human_duration(ttl),
             e.get("requests").and_then(Value::as_u64).unwrap_or(0),
             e.get("docs").and_then(Value::as_u64).unwrap_or(0),
@@ -998,17 +1127,33 @@ fn cmd_gc(args: &[String]) {
             usage_exit(&format!("gc: neznámý přepínač {arg}"));
         }
     }
-    let reply = if daemon_alive() { daemon_call(&json!({"op": "list"})) } else { None };
+    let reply = if daemon_alive() {
+        daemon_call(&json!({"op": "list"}))
+    } else {
+        None
+    };
     let Some(reply) = reply else {
         println!("gc: daemon spí, nic k úklidu");
         return;
     };
-    let entries = reply.get("entries").and_then(Value::as_array).cloned().unwrap_or_default();
+    let entries = reply
+        .get("entries")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut removed: Vec<(String, u32)> = Vec::new();
     let mut alive = 0usize;
     for e in &entries {
-        let server = e.get("server").and_then(Value::as_str).unwrap_or("?").to_string();
-        match e.get("pid").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()) {
+        let server = e
+            .get("server")
+            .and_then(Value::as_str)
+            .unwrap_or("?")
+            .to_string();
+        match e
+            .get("pid")
+            .and_then(Value::as_u64)
+            .and_then(|p| u32::try_from(p).ok())
+        {
             None => alive += 1, // spící/pending entry — žádný mrtvý pid
             Some(pid) if pid_alive(pid) => alive += 1,
             Some(pid) => removed.push((server, pid)),
@@ -1021,8 +1166,10 @@ fn cmd_gc(args: &[String]) {
         }
     }
     if as_json {
-        let rows: Vec<Value> =
-            removed.iter().map(|(s, p)| json!({"server": s, "pid": p})).collect();
+        let rows: Vec<Value> = removed
+            .iter()
+            .map(|(s, p)| json!({"server": s, "pid": p}))
+            .collect();
         println!(
             "{}",
             json!({"ok": true, "removed": rows, "dead": removed.len(), "alive": alive})
@@ -1067,6 +1214,15 @@ fn words(input: &str) -> Vec<String> {
         .collect()
 }
 
+/// Filename-ish tokens (`main.py`, `lsp-daemon.ts`) — the dot is kept so extensions survive.
+fn file_tokens(input: &str) -> HashSet<String> {
+    fold_ascii(input)
+        .split(|c: char| !c.is_ascii_alphanumeric() && c != '.')
+        .filter(|t| t.contains('.') && t.len() > 1)
+        .map(str::to_string)
+        .collect()
+}
+
 /// Klíčové slovo sedí, když v textu jsou všechny jeho alfanumerické části (`.py` → `py`).
 fn kw_hit(text_words: &HashSet<String>, keyword: &str) -> bool {
     let parts = words(keyword);
@@ -1090,32 +1246,113 @@ fn hits(text_words: &HashSet<String>, list: Option<&Value>) -> u64 {
         .unwrap_or(0)
 }
 
+/// Vypnuté/meta dotazy: nesmí armovat server (T3b).
+const DEFAULT_META_KEYWORDS: &[&str] = &[
+    "vypni", "vypnout", "vypnuty", "vypni ho", "stop", "zastav", "status", "stav", "proc", "bezi",
+    "kolik", "why", "disable", "kill", "restart", "running", "still", "uz",
+];
+/// Akční slovesa: přebíjejí meta-guard („oprav chybu…“ není dotaz na stav).
+const DEFAULT_ACTION_KEYWORDS: &[&str] = &[
+    "oprav",
+    "opravit",
+    "fix",
+    "refaktor",
+    "refaktoruj",
+    "napis",
+    "vytvor",
+    "pridej",
+    "uprav",
+    "zmen",
+    "implementuj",
+    "debuguj",
+    "analyzuj",
+    "zkontroluj",
+    "otestuj",
+    "build",
+    "sestav",
+    "review",
+    "dopln",
+    "vysvetli",
+];
+
+fn setting_i64(settings: Option<&Value>, key: &str, default: i64) -> i64 {
+    settings
+        .and_then(|s| s.get(key))
+        .and_then(Value::as_i64)
+        .unwrap_or(default)
+}
+
+/// Klíčová slova ze settings, nebo vestavěný default když klíč chybí.
+fn setting_keywords(settings: Option<&Value>, key: &str, default: &[&str]) -> Vec<String> {
+    match settings.and_then(|s| s.get(key)).and_then(Value::as_array) {
+        Some(items) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
+        None => default.iter().map(|kw| (*kw).to_string()).collect(),
+    }
+}
+
+fn any_kw_hit(text_words: &HashSet<String>, list: &[String]) -> bool {
+    list.iter().any(|kw| kw_hit(text_words, kw))
+}
+
+/// Jedna shoda přípony souboru za server (T3c/T3d) — ne za každou příponu.
+fn ext_hit(files: &HashSet<String>, extensions: Option<&Value>) -> bool {
+    extensions
+        .and_then(Value::as_array)
+        .map(|items| {
+            items.iter().filter_map(Value::as_str).any(|ext| {
+                let mut dotted = fold_ascii(ext);
+                if !dotted.starts_with('.') {
+                    dotted.insert(0, '.');
+                }
+                files.iter().any(|token| token.ends_with(&dotted))
+            })
+        })
+        .unwrap_or(false)
+}
+
 #[derive(Debug, PartialEq)]
 struct Suggestion {
     server: String,
     score: i64,
 }
 
-/// Skóre intents: `2*hits(keywords) + 1*hits(weak)`, +5 za jméno serveru.
-/// Negative keyword tvrdě vyřadí server se skóre < 5; `no_auto` jen při zmínce jména.
+/// Skóre intents: `2*hits(keywords) + 1*hits(weak) + extension_score za příponu`,
+/// +5 za jméno serveru, `-negative_penalty` za negativní shodu.
+/// Negativa jsou relativní (T3a): server vypadne jen když spadne pod `score_floor`.
+/// Meta-guard (T3b): dotaz na stav/vypnutí bez akčního slovesa nevrací nic.
 fn score_intents(intents: &Value, text: &str, top: usize) -> (Vec<Suggestion>, i64) {
-    let floor = intents
-        .pointer("/settings/score_floor")
-        .and_then(Value::as_i64)
-        .unwrap_or(2);
+    let settings = intents.get("settings");
+    let floor = setting_i64(settings, "score_floor", 2);
+    let ext_score = setting_i64(settings, "extension_score", 3);
+    let neg_penalty = setting_i64(settings, "negative_penalty", 1);
     let text_words: HashSet<String> = words(text).into_iter().collect();
+    let files = file_tokens(text);
+    let meta = setting_keywords(settings, "meta_keywords", DEFAULT_META_KEYWORDS);
+    let action = setting_keywords(settings, "action_keywords", DEFAULT_ACTION_KEYWORDS);
+    if any_kw_hit(&text_words, &meta) && !any_kw_hit(&text_words, &action) {
+        return (Vec::new(), floor);
+    }
     let mut out: Vec<Suggestion> = Vec::new();
     if let Some(servers) = intents.get("servers").and_then(Value::as_object) {
         for (name, cfg) in servers {
             let mentioned = mentions_name(&text_words, name);
             let mut score = 2 * hits(&text_words, cfg.get("keywords")) as i64;
             score += hits(&text_words, cfg.get("weak")) as i64;
+            if ext_hit(&files, cfg.get("extensions")) {
+                score += ext_score;
+            }
             if mentioned {
                 score += 5;
             }
-            let negative = hits(&text_words, cfg.get("negative_keywords")) > 0;
-            if negative && score < 5 {
-                continue;
+            if hits(&text_words, cfg.get("negative_keywords")) > 0 {
+                score -= neg_penalty;
+                if score < floor {
+                    continue;
+                }
             }
             if cfg.get("no_auto").and_then(Value::as_bool) == Some(true) && !mentioned {
                 continue;
@@ -1123,7 +1360,10 @@ fn score_intents(intents: &Value, text: &str, top: usize) -> (Vec<Suggestion>, i
             if score <= 0 {
                 continue;
             }
-            out.push(Suggestion { server: name.clone(), score });
+            out.push(Suggestion {
+                server: name.clone(),
+                score,
+            });
         }
     }
     // Stable sort: stejné skóre drží pořadí z intents.json (primární servery první).
@@ -1148,7 +1388,9 @@ fn cmd_suggest(args: &[String]) {
                     None => usage_exit("suggest: --top potřebuje číslo"),
                 }
             }
-            flag if flag.starts_with("--") => usage_exit(&format!("suggest: neznámý přepínač {flag}")),
+            flag if flag.starts_with("--") => {
+                usage_exit(&format!("suggest: neznámý přepínač {flag}"))
+            }
             value => parts.push(value.to_string()),
         }
         i += 1;
@@ -1212,8 +1454,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{
-        Suggestion, find_pid_in_ps, fold_ascii, human_duration, is_edit_tool, looks_like_crash,
-        looks_like_diagnostics, parse_ttl, score_intents,
+        find_pid_in_ps, fold_ascii, human_duration, is_edit_tool, looks_like_crash,
+        looks_like_diagnostics, parse_ttl, score_intents, Suggestion,
     };
     use serde_json::json;
 
@@ -1245,7 +1487,11 @@ mod tests {
 
     #[test]
     fn clean_or_unrelated_output_is_not_a_crash() {
-        for out in ["", "lsp-diag: čisto (0 chyb, 0 varování)", "/tmp/x.py  (rust: 0 diagnostik)"] {
+        for out in [
+            "",
+            "lsp-diag: čisto (0 chyb, 0 varování)",
+            "/tmp/x.py  (rust: 0 diagnostik)",
+        ] {
             assert!(!looks_like_crash(out), "unexpected crash hint in {out:?}");
         }
     }
@@ -1293,17 +1539,36 @@ mod tests {
                 "pyright": {
                     "keywords": ["python", "pytest"],
                     "weak": ["skript"],
+                    "extensions": [".py", ".pyi"],
                     "negative_keywords": ["typescript", "javascript"]
                 },
                 "typescript": {
                     "keywords": ["typescript", "react"],
                     "weak": ["tsx"],
+                    "extensions": [".ts", ".tsx"],
                     "negative_keywords": ["python"]
                 },
                 "bash": {"keywords": ["bash", "shell"], "weak": ["skript"]},
                 "jdtls": {"keywords": ["java", "spring"], "no_auto": true}
             }
         })
+    }
+
+    /// Real config shipped in the repo — suggest must behave on it, not only on the fixture.
+    fn repo_intents() -> serde_json::Value {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config/intents.json");
+        let raw = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+        serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {path}: {e}"))
+    }
+
+    fn repo_registry() -> serde_json::Value {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/config/servers.example.json");
+        let raw = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+        serde_json::from_str(&raw).unwrap_or_else(|e| panic!("parse {path}: {e}"))
+    }
+
+    fn score_of(rows: &[Suggestion], server: &str) -> Option<i64> {
+        rows.iter().find(|r| r.server == server).map(|r| r.score)
     }
 
     #[test]
@@ -1314,8 +1579,18 @@ mod tests {
             3,
         );
         assert_eq!(floor, 2);
-        assert_eq!(rows[0], Suggestion { server: "pyright".into(), score: 3 });
-        assert!(!rows.iter().any(|r| r.server == "typescript"), "negative keyword must skip typescript");
+        assert_eq!(
+            rows[0],
+            Suggestion {
+                server: "pyright".into(),
+                score: 3
+            }
+        );
+        // typescript nemá kladný signál a po negativní penalizaci padá pod floor (T3a)
+        assert!(
+            !rows.iter().any(|r| r.server == "typescript"),
+            "negative penalty must keep typescript out"
+        );
     }
 
     #[test]
@@ -1325,22 +1600,211 @@ mod tests {
             "oprav typescript typy v React komponentě",
             3,
         );
-        assert_eq!(rows[0], Suggestion { server: "typescript".into(), score: 9 });
-        assert!(!rows.iter().any(|r| r.server == "pyright"), "pyright must be hard-skipped");
+        assert_eq!(
+            rows[0],
+            Suggestion {
+                server: "typescript".into(),
+                score: 9
+            }
+        );
+        assert!(
+            !rows.iter().any(|r| r.server == "pyright"),
+            "pyright drops below floor after negative penalty"
+        );
+    }
+
+    #[test]
+    fn mixed_prompt_keeps_both_stacks() {
+        // T3a: dřív „null, score 0“ — negativa nesmí tvrdě vynulovat smíšený prompt.
+        let (rows, floor) = score_intents(
+            &intents_fixture(),
+            "oprav chybu v daemon/lsp-daemon.ts a python skript",
+            3,
+        );
+        assert!(!rows.is_empty(), "mixed prompt must not be empty");
+        assert!(
+            matches!(rows[0].server.as_str(), "typescript" | "pyright"),
+            "top must be typescript or pyright, got {rows:?}"
+        );
+        assert!(rows[0].score >= floor, "{rows:?}");
+        assert_eq!(score_of(&rows, "pyright"), Some(3)); // 2*python + weak skript
+        assert_eq!(score_of(&rows, "typescript"), Some(2)); // extension .ts 3 - negative python 1
+    }
+
+    #[test]
+    fn meta_guard_blocks_status_and_shutdown_questions() {
+        for text in ["proč běží pyright", "vypni typescript server"] {
+            let (rows, _) = score_intents(&intents_fixture(), text, 3);
+            assert!(
+                rows.is_empty(),
+                "{text:?} must not arm anything, got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn meta_guard_yields_to_action_verb() {
+        let (rows, _) = score_intents(&intents_fixture(), "vypni a oprav typescript", 3);
+        assert!(
+            rows.iter().any(|r| r.server == "typescript"),
+            "action verb must bypass the guard: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn negative_penalty_is_relative_not_fatal() {
+        // pyright 3 - 1 = 2 (na flooru přežije), typescript 2 - 1 = 1 (pod floorem vypadne)
+        let (rows, floor) = score_intents(&intents_fixture(), "python skript javascript react", 3);
+        assert_eq!(floor, 2);
+        assert_eq!(
+            score_of(&rows, "pyright"),
+            Some(2),
+            "relative penalty keeps pyright: {rows:?}"
+        );
+        assert!(
+            !rows.iter().any(|r| r.server == "typescript"),
+            "penalized ts falls below floor: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn server_name_mention_survives_negative() {
+        // +5 za jméno zůstává nad floorem i po penalizaci (staré chování pro score >= 5)
+        let (rows, _) = score_intents(&intents_fixture(), "pyright typescript", 3);
+        assert_eq!(score_of(&rows, "pyright"), Some(4));
+    }
+
+    #[test]
+    fn extension_score_gives_margin_over_floor() {
+        let (rows, floor) = score_intents(&intents_fixture(), "oprav chybu v main.py", 3);
+        assert_eq!(rows[0].server, "pyright");
+        assert_eq!(
+            rows[0].score, 3,
+            "extension must add extension_score, not sit on the floor"
+        );
+        assert!(rows[0].score >= floor);
+    }
+
+    #[test]
+    fn real_mixed_prompt_is_not_empty() {
+        let (rows, floor) = score_intents(
+            &repo_intents(),
+            "oprav chybu v daemon/lsp-daemon.ts a python skript",
+            3,
+        );
+        assert!(
+            !rows.is_empty(),
+            "mixed prompt must not be empty on the shipped intents"
+        );
+        assert!(
+            matches!(rows[0].server.as_str(), "typescript" | "pyright"),
+            "top must be typescript or pyright, got {rows:?}"
+        );
+        assert!(rows[0].score >= floor, "{rows:?}");
+    }
+
+    #[test]
+    fn real_status_questions_arm_nothing() {
+        let intents = repo_intents();
+        for text in ["proč běží pyright", "vypni typescript server"] {
+            let (rows, _) = score_intents(&intents, text, 3);
+            assert!(
+                rows.is_empty(),
+                "{text:?} must not arm anything, got {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn real_makefile_does_not_arm_clangd() {
+        let (rows, floor) = score_intents(&repo_intents(), "makefile pro build", 3);
+        assert!(
+            rows.iter().all(|r| r.score < floor),
+            "makefile must not arm clangd: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn real_python_file_scores_pyright_with_margin() {
+        let (rows, _) = score_intents(&repo_intents(), "oprav chybu v main.py", 3);
+        assert_eq!(rows[0].server, "pyright", "{rows:?}");
+        assert!(rows[0].score >= 3, "extension margin missing: {rows:?}");
+    }
+
+    #[test]
+    fn real_ts_file_scores_typescript_with_margin() {
+        let (rows, _) = score_intents(&repo_intents(), "plugins/mcp-activator.ts", 3);
+        assert_eq!(rows[0].server, "typescript", "{rows:?}");
+        assert!(rows[0].score >= 3, "extension margin missing: {rows:?}");
+    }
+
+    #[test]
+    fn real_language_names_pick_their_server() {
+        let intents = repo_intents();
+        for (text, expected) in [
+            ("kotlin", "kotlin"),
+            ("ruby", "ruby"),
+            ("php endpoint", "php"),
+        ] {
+            let (rows, _) = score_intents(&intents, text, 3);
+            assert_eq!(
+                rows.first().map(|r| r.server.as_str()),
+                Some(expected),
+                "{text:?}: {rows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn intents_and_registry_define_the_same_servers() {
+        use std::collections::BTreeSet;
+        let intents = repo_intents();
+        let registry = repo_registry();
+        let intent_set: BTreeSet<&str> = intents["servers"]
+            .as_object()
+            .expect("intents.servers")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        let registry_set: BTreeSet<&str> = registry
+            .as_object()
+            .expect("servers.example.json must be an object")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            intent_set, registry_set,
+            "every server needs intents and vice versa"
+        );
     }
 
     #[test]
     fn server_name_mention_scores_five() {
         let (rows, _) = score_intents(&intents_fixture(), "co dělá pyright", 3);
-        assert_eq!(rows[0], Suggestion { server: "pyright".into(), score: 5 });
+        assert_eq!(
+            rows[0],
+            Suggestion {
+                server: "pyright".into(),
+                score: 5
+            }
+        );
     }
 
     #[test]
     fn no_auto_server_needs_its_name() {
         let (rows, _) = score_intents(&intents_fixture(), "java spring projekt", 3);
-        assert!(!rows.iter().any(|r| r.server == "jdtls"), "no_auto must stay hidden without its name");
+        assert!(
+            !rows.iter().any(|r| r.server == "jdtls"),
+            "no_auto must stay hidden without its name"
+        );
         let (rows, _) = score_intents(&intents_fixture(), "jdtls neodpovídá", 3);
-        assert_eq!(rows[0], Suggestion { server: "jdtls".into(), score: 5 });
+        assert_eq!(
+            rows[0],
+            Suggestion {
+                server: "jdtls".into(),
+                score: 5
+            }
+        );
     }
 
     #[test]
@@ -1354,12 +1818,16 @@ mod tests {
     #[test]
     fn ps_finds_shebang_wrapped_server() {
         let out = "  100 /usr/bin/python3 /usr/local/bin/pyright-langserver --stdio\n";
-        assert_eq!(find_pid_in_ps(out, "pyright-langserver", &[], 999), Some(100));
+        assert_eq!(
+            find_pid_in_ps(out, "pyright-langserver", &[], 999),
+            Some(100)
+        );
     }
 
     #[test]
     fn ps_skips_own_pool_and_self() {
-        let out = "  100 python3 /x/pyright-langserver --stdio\n  200 python3 /x/pyright-langserver\n";
+        let out =
+            "  100 python3 /x/pyright-langserver --stdio\n  200 python3 /x/pyright-langserver\n";
         assert_eq!(find_pid_in_ps(out, "pyright-langserver", &[100], 200), None);
     }
 
@@ -1368,6 +1836,9 @@ mod tests {
         let out = "  7 /x/pyright-langserver-wrapper --stdio\n  8 bash -lc echo pyright\n  9 oc-lsp on pyright --root /tmp\n";
         assert_eq!(find_pid_in_ps(out, "pyright-langserver", &[], 1), None);
         let node = "  11 /x/node /x/typescript-language-server --stdio\n";
-        assert_eq!(find_pid_in_ps(node, "typescript-language-server", &[], 1), Some(11));
+        assert_eq!(
+            find_pid_in_ps(node, "typescript-language-server", &[], 1),
+            Some(11)
+        );
     }
 }

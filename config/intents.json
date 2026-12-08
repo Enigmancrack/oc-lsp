@@ -1,181 +1,287 @@
 {
-  "_comment": "Scoring for `oc-lsp suggest`: keyword hit = 2, weak hit = 1, explicit server name in the prompt = 5 (the name also unlocks no_auto entries); a negative_keyword wins only when the score stays below 5 and the prompt names the server. Servers scoring >= settings.score_floor are candidates; the plugin arms at most settings.cap per session for settings.ttl_minutes, then cools down for settings.cooldown_minutes. This file is data — delete entries for servers you do not have installed.",
+  "_comment": "Scoring for `oc-lsp suggest`: keyword hit = 2, weak hit = 1, file-extension hit = settings.extension_score (default 3, counted once per server), explicit server name in the prompt = 5 (the name also unlocks no_auto entries). A negative_keyword subtracts settings.negative_penalty (default 1); the entry is dropped only when the result falls below settings.score_floor, so an explicit name (+5) still wins. If the prompt contains a settings.meta_keywords token and no settings.action_keywords token, suggest returns nothing (status/disable questions never arm). Servers scoring >= settings.score_floor are candidates; the plugin arms at most settings.cap per session for settings.ttl_minutes, then cools down for settings.cooldown_minutes. File extensions live ONLY in `extensions`, never in keywords/weak. This file is data — delete entries for servers you do not have installed.",
   "settings": {
     "score_floor": 2,
+    "extension_score": 3,
+    "negative_penalty": 1,
     "cap": 2,
     "ttl_minutes": 10,
     "cooldown_minutes": 10,
     "suggest_timeout_ms": 1500,
-    "skip_if_running": true
+    "skip_if_running": true,
+    "meta_keywords": ["vypni", "vypnout", "vypnuty", "vypni ho", "stop", "zastav", "status", "stav", "proc", "proč", "bezi", "běží", "kolik", "why", "disable", "kill", "restart", "running", "still", "uz", "už"],
+    "action_keywords": ["oprav", "opravit", "fix", "refaktor", "refaktoruj", "napis", "napíš", "napiš", "vytvor", "vytvoř", "pridej", "přidej", "uprav", "zmen", "změň", "implementuj", "debuguj", "analyzuj", "zkontroluj", "otestuj", "build", "sestav", "review", "dopln", "vysvetli", "vysvětli"]
   },
   "servers": {
     "pyright": {
-      "keywords": ["python", "pyright", "pytest", "django", "flask", "mypy", "ruff", "pydantic"],
-      "weak": ["py", ".py", "venv", "pandas", "asyncio", "numpy", "pip"],
-      "negative_keywords": ["typescript", "javascript", "react", ".ts", ".tsx"]
+      "keywords": ["python", "pyright", "pytest", "django", "flask", "mypy", "ruff", "pydantic", "python3"],
+      "weak": ["venv", "virtualenv", "pandas", "asyncio", "numpy", "pip"],
+      "extensions": [".py", ".pyi", ".pyw"],
+      "negative_keywords": ["typescript", "javascript", "react", "nodejs"]
+    },
+    "basedpyright": {
+      "keywords": ["python", "basedpyright", "pyright", "pytest", "mypy", "pydantic", "python3"],
+      "weak": ["venv", "virtualenv", "pandas", "numpy", "asyncio", "pip"],
+      "extensions": [".py", ".pyi", ".pyw"],
+      "negative_keywords": ["typescript", "javascript", "rust"],
+      "no_auto": true
+    },
+    "pylsp": {
+      "keywords": ["python", "pylsp", "pythonserver", "rope", "pytest", "flake8", "autopep8"],
+      "weak": ["venv", "pip", "linting", "jedi", "virtualenv"],
+      "extensions": [".py", ".pyi"],
+      "negative_keywords": ["typescript", "javascript"],
+      "no_auto": true
+    },
+    "jedi-language-server": {
+      "keywords": ["python", "jedi", "jedilanguageserver", "rope", "pytest"],
+      "weak": ["venv", "pip", "autocomplete", "completion", "virtualenv"],
+      "extensions": [".py", ".pyi"],
+      "negative_keywords": ["typescript", "javascript"],
+      "no_auto": true
+    },
+    "ty": {
+      "keywords": ["python", "ty", "astral", "ruff", "mypy", "typecheck"],
+      "weak": ["venv", "pip", "typing", "stubs", "virtualenv"],
+      "extensions": [".py", ".pyi"],
+      "negative_keywords": ["typescript", "javascript"],
+      "no_auto": true
     },
     "typescript": {
-      "keywords": ["typescript", "javascript", "tsx", "jsx", "react", "node", "nextjs", "nestjs", "npm", "deno", "bun"],
-      "weak": ["ts", "js", ".ts", ".tsx", ".js", ".jsx", "vite", "frontend"],
-      "negative_keywords": ["python", "pyright", ".py", "pytest", "rust"]
+      "keywords": ["typescript", "javascript", "tsx", "jsx", "react", "node", "nodejs", "nextjs", "nestjs", "npm", "deno", "bun"],
+      "weak": ["vite", "frontend", "webpack", "tsc", "esm"],
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"],
+      "negative_keywords": ["rust"]
     },
     "vue": {
-      "keywords": ["vue", "vuejs", "nuxt", "vuetify", "pinia"],
-      "weak": [".vue", "vite", "frontend"],
+      "keywords": ["vue", "vuejs", "nuxt", "vuetify", "pinia", "composition"],
+      "weak": ["vite", "frontend", "component", "komponenta"],
+      "extensions": [".vue"],
       "negative_keywords": ["python", "rust"]
     },
     "svelte": {
-      "keywords": ["svelte", "sveltekit"],
-      "weak": [".svelte", "vite", "frontend"],
+      "keywords": ["svelte", "sveltekit", "runes"],
+      "weak": ["vite", "frontend", "component", "komponenta"],
+      "extensions": [".svelte"],
+      "negative_keywords": ["python", "rust"]
+    },
+    "eslint": {
+      "keywords": ["eslint", "javascript", "typescript", "linter", "lint"],
+      "weak": ["linting", "config", "style", "rules", "fix"],
+      "extensions": [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue", ".svelte"],
       "negative_keywords": ["python", "rust"]
     },
     "clangd": {
-      "keywords": ["cpp", "c++", "clang", "clangd", "cmake", "makefile", "gcc", "gdb"],
-      "weak": ["c", "h", "hpp", "cc", "cxx", ".c", ".h", ".cpp", ".hpp"],
+      "keywords": ["cpp", "cplusplus", "clang", "clangd", "gcc", "gdb", "llvm"],
+      "weak": ["makefile", "cmake", "header", "include", "kompilace", "debugging"],
+      "extensions": [".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".hh", ".hxx"],
       "negative_keywords": ["python", "rust", "typescript"]
     },
     "jdtls": {
       "keywords": ["java", "spring", "springboot", "maven", "gradle", "junit", "jdk"],
-      "weak": [".java", "jvm", "kotlin"],
-      "negative_keywords": ["python", "rust"],
+      "weak": ["jvm", "jar", "bytecode", "annotation"],
+      "extensions": [".java"],
+      "negative_keywords": ["python", "rust", "kotlin"],
       "no_auto": true
     },
+    "kotlin": {
+      "keywords": ["kotlin", "kotlinx", "kotlinc", "ktor", "android", "coroutines", "compose"],
+      "weak": ["jvm", "gradle", "multiplatform", "intellij"],
+      "extensions": [".kt", ".kts"],
+      "negative_keywords": ["python", "rust", "typescript"]
+    },
     "asm-lsp": {
-      "keywords": ["assembly", "assembler", "asm", "nasm", "x86", "x86_64", "riscv", "mips", "arm"],
-      "weak": [".asm", ".s", "syntax", "disassembly"],
+      "keywords": ["assembly", "assembler", "asm", "nasm", "x86", "x8664", "riscv", "mips", "arm"],
+      "weak": ["syntax", "disassembly", "register", "instrukce", "objdump"],
+      "extensions": [".asm", ".s", ".nasm"],
       "negative_keywords": ["python", "typescript"]
     },
     "bash": {
-      "keywords": ["bash", "shell", "zsh", "sh", "shopt", "shebang"],
-      "weak": ["skript", "script", ".sh", ".bashrc", ".zshrc"],
+      "keywords": ["bash", "shell", "zsh", "sh", "shopt", "shebang", "terminal"],
+      "weak": ["skript", "script", "cli", "prompt", "alias"],
+      "extensions": [".sh", ".bash", ".zsh"],
       "negative_keywords": ["python", "typescript"]
     },
     "yaml": {
-      "keywords": ["yaml", "yml", "kubernetes", "k8s", "helm", "ansible", "githubactions"],
-      "weak": [".yaml", ".yml", "manifest", "compose"],
+      "keywords": ["yaml", "kubernetes", "k8s", "helm", "githubactions"],
+      "weak": ["compose", "pipeline", "manifest", "deployment", "konfigurace", "config"],
+      "extensions": [".yaml", ".yml"],
       "negative_keywords": ["python", "typescript"]
     },
+    "ansible": {
+      "keywords": ["ansible", "playbook", "inventory", "ansiblegalaxy", "molecule"],
+      "weak": ["play", "task", "host", "deployment", "role", "konfigurace"],
+      "extensions": [".yaml", ".yml"],
+      "negative_keywords": ["typescript", "rust"]
+    },
     "json": {
-      "keywords": ["json", "jsonc", "jsonschema"],
-      "weak": [".json", "schema", "config"],
+      "keywords": ["json", "jsonschema"],
+      "weak": ["schema", "config", "konfigurace", "data"],
+      "extensions": [".json", ".jsonc", ".json5"],
       "negative_keywords": ["python", "typescript"]
     },
     "html": {
-      "keywords": ["html", "htm", "dom", "webpage", "markup"],
-      "weak": [".html", ".htm", "frontend"]
+      "keywords": ["html", "dom", "webpage", "markup"],
+      "weak": ["frontend", "stranka", "template", "tag"],
+      "extensions": [".html", ".htm", ".xhtml"],
+      "negative_keywords": ["python"]
     },
     "css": {
-      "keywords": ["css", "scss", "sass", "tailwind", "stylesheet", "stylus"],
-      "weak": [".css", ".scss", "styling", "frontend"],
+      "keywords": ["css", "scss", "sass", "stylesheet", "stylus"],
+      "weak": ["styling", "frontend", "style", "design"],
+      "extensions": [".css", ".scss", ".sass", ".less"],
       "negative_keywords": ["python"]
+    },
+    "css-language-server": {
+      "keywords": ["css", "stylus", "csslanguageserver", "stylesheet"],
+      "weak": ["frontend", "styling", "style"],
+      "extensions": [".css", ".scss", ".sass", ".less"],
+      "negative_keywords": ["python", "typescript"],
+      "no_auto": true
+    },
+    "tailwindcss": {
+      "keywords": ["tailwind", "tailwindcss", "utility", "postcss"],
+      "weak": ["classes", "styling", "design", "frontend"],
+      "extensions": [".css", ".scss", ".html", ".jsx", ".tsx", ".vue", ".svelte"],
+      "negative_keywords": ["python", "rust"]
     },
     "lua": {
       "keywords": ["lua", "luajit", "neovim", "nvim", "love2d", "luarocks"],
-      "weak": [".lua", "plugin"]
+      "weak": ["plugin", "mod", "skript"],
+      "extensions": [".lua"],
+      "negative_keywords": ["python"]
     },
     "rust": {
       "keywords": ["rust", "cargo", "crate", "rustc", "clippy", "tokio", "serde", "axum"],
-      "weak": ["rs", ".rs", "crates.io", "borrow"],
+      "weak": ["borrow", "borrowchecker", "ownership", "lifetime"],
+      "extensions": [".rs"],
       "negative_keywords": ["python", "typescript", "javascript"]
     },
     "terraform": {
-      "keywords": ["terraform", "hcl", "opentofu", "tofu", "iac"],
-      "weak": [".tf", "infrastructure", "provider"],
+      "keywords": ["terraform", "opentofu", "tofu", "iac", "infrastructure"],
+      "weak": ["provider", "module", "plan", "state"],
+      "extensions": [".tf", ".tfvars", ".hcl"],
       "negative_keywords": ["python"]
     },
     "gopls": {
-      "keywords": ["golang", "gopls", "goroutine", "go.mod", "gomod"],
-      "weak": [".go", "go"],
+      "keywords": ["golang", "gopls", "goroutine", "gomod"],
+      "weak": ["go", "stdlib", "concurrency", "interface", "goimports"],
+      "extensions": [".go"],
       "negative_keywords": ["python", "typescript"]
     },
     "php": {
-      "keywords": ["php", "laravel", "composer", "symfony"],
-      "weak": [".php", "blade", "artisan"],
+      "keywords": ["php", "laravel", "composer", "symfony", "wordpress", "phpunit"],
+      "weak": ["blade", "artisan", "eloquent", "psr"],
+      "extensions": [".php", ".phtml"],
+      "negative_keywords": ["python", "typescript"]
+    },
+    "ruby": {
+      "keywords": ["ruby", "rails", "rubygems", "bundler", "sinatra", "rspec", "rake", "gem"],
+      "weak": ["activerecord", "irb", "erb", "rubocop"],
+      "extensions": [".rb", ".rake", ".gemspec", ".ru", ".erb"],
       "negative_keywords": ["python", "typescript"]
     },
     "zls": {
-      "keywords": ["zig", "zls", "ziglang"],
-      "weak": [".zig", "build.zig"],
+      "keywords": ["zig", "zls", "ziglang", "zigbuild"],
+      "weak": ["comptime", "allocator"],
+      "extensions": [".zig"],
       "negative_keywords": ["python"]
     },
     "taplo": {
       "keywords": ["toml", "taplo"],
-      "weak": [".toml", "cargo.toml", "pyproject"],
+      "weak": ["pyproject", "cargo", "config", "konfigurace"],
+      "extensions": [".toml"],
       "negative_keywords": ["python"]
     },
     "sqls": {
       "keywords": ["sql", "postgres", "postgresql", "mysql", "sqlite", "select", "query", "migration"],
-      "weak": [".sql", "database", "index"],
+      "weak": ["database", "index", "join", "tabulka"],
+      "extensions": [".sql"],
       "negative_keywords": ["python", "typescript"]
     },
     "markdown": {
       "keywords": ["markdown", "readme", "documentation", "changelog", "writeup"],
-      "weak": ["md", ".md", ".markdown", "dokumentace", "poznamky"],
+      "weak": ["dokumentace", "poznamky", "docs", "clanek"],
+      "extensions": [".md", ".markdown", ".mdown", ".mkd", ".mdc"],
       "negative_keywords": ["python", "typescript"]
     },
     "marksman": {
       "keywords": ["marksman", "obsidian", "wikilink", "backlink", "vault"],
-      "weak": [".md", "note", "poznamka"],
+      "weak": ["note", "poznamka", "link", "graf"],
+      "extensions": [".md", ".mdx"],
       "negative_keywords": ["python", "typescript"]
     },
     "esbonio": {
       "keywords": ["sphinx", "restructuredtext", "docutils", "esbonio"],
-      "weak": ["rst", ".rst", "docs", "dokumentace"]
+      "weak": ["docs", "dokumentace", "manual", "htmlbuild"],
+      "extensions": [".rst", ".rest"],
+      "negative_keywords": ["typescript"]
     },
     "clojure-lsp": {
-      "keywords": ["clojure", "clojurescript", "clj", "edn", "lein", "babashka"],
-      "weak": [".clj", ".cljs", ".edn", "repl"],
+      "keywords": ["clojure", "clojurescript", "clj", "lein", "babashka"],
+      "weak": ["repl", "nrepl", "macro", "edn"],
+      "extensions": [".clj", ".cljs", ".cljc", ".edn"],
       "negative_keywords": ["python"]
     },
     "perlnavigator": {
       "keywords": ["perl", "perl5", "cpan", "moose"],
-      "weak": [".pl", ".pm", "perlcritic"],
+      "weak": ["perlcritic", "cgi", "regex"],
+      "extensions": [".pl", ".pm", ".pod"],
       "negative_keywords": ["python"]
     },
     "fortls": {
       "keywords": ["fortran", "fortls", "gfortran", "mpi", "hpc"],
-      "weak": [".f90", ".f95", ".f", "numerika"],
+      "weak": ["numerika", "module", "subroutine"],
+      "extensions": [".f", ".for", ".f77", ".f90", ".f95", ".f03", ".f08"],
       "negative_keywords": ["python"]
     },
     "docker-langserver": {
-      "keywords": ["docker", "dockerfile", "container", "docker-compose", "podman", "buildkit"],
-      "weak": [".dockerfile", "compose", "image", "kontejner"],
+      "keywords": ["docker", "dockerfile", "container", "dockercompose", "podman", "buildkit"],
+      "weak": ["compose", "image", "kontejner", "layer"],
+      "extensions": [".dockerfile", ".containerfile"],
       "negative_keywords": ["python", "typescript"]
     },
     "vim-language-server": {
       "keywords": ["vim", "vimscript", "neovim", "vimrc", "nvim"],
-      "weak": [".vim", "plugin", "autocmd"],
+      "weak": ["plugin", "autocmd", "buffer"],
+      "extensions": [".vim", ".vimrc"],
       "negative_keywords": ["python"]
     },
     "prisma": {
-      "keywords": ["prisma", "prisma.schema", "orm"],
-      "weak": [".prisma", "migration", "datamodel"],
+      "keywords": ["prisma", "orm", "datamodel"],
+      "weak": ["migration", "schema", "seed", "database"],
+      "extensions": [".prisma"],
       "negative_keywords": ["python"]
     },
     "astro": {
       "keywords": ["astro", "astrojs", "island", "ssr"],
-      "weak": [".astro", "frontend", "vite"],
+      "weak": ["frontend", "vite", "component", "komponenta"],
+      "extensions": [".astro"],
       "negative_keywords": ["python"],
       "no_auto": true
     },
     "texlab": {
       "keywords": ["latex", "tex", "bibtex", "pdflatex", "xelatex", "lualatex"],
-      "weak": [".tex", ".bib", "paper", "clanek"],
+      "weak": ["paper", "clanek", "citation", "dokument"],
+      "extensions": [".tex", ".bib", ".cls", ".sty", ".ltx"],
       "negative_keywords": ["python"]
     },
     "xml": {
-      "keywords": ["xml", "xsd", "xslt", "lemminx", "plist", "csproj", "svg"],
-      "weak": [".xml", ".xsd", ".svg", "schema"],
+      "keywords": ["xml", "xsd", "xslt", "lemminx", "plist", "csproj"],
+      "weak": ["schema", "soap", "config"],
+      "extensions": [".xml", ".xsd", ".xsl", ".xslt", ".csproj", ".props", ".targets", ".plist", ".svg"],
       "negative_keywords": ["python", "typescript"]
     },
     "biome": {
-      "keywords": ["biome", "biomejs", "formatter", "lint", "prettier", "eslint"],
-      "weak": ["format", "style"],
+      "keywords": ["biome", "biomejs", "formatter"],
+      "weak": ["format", "lint", "prettier", "style"],
+      "extensions": [".jsonc", ".json5"],
       "negative_keywords": ["python", "rust"]
     },
     "csharp": {
-      "keywords": ["csharp", "dotnet", "asp.net", "unity", "razor", "nuget", "blazor"],
-      "weak": [".cs", "csproj", "net"],
+      "keywords": ["csharp", "dotnet", "aspnet", "unity", "razor", "nuget", "blazor"],
+      "weak": ["net", "dll", "assembly"],
+      "extensions": [".cs", ".csx", ".razor", ".cshtml"],
       "negative_keywords": ["python", "typescript", "rust"]
     }
   }

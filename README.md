@@ -55,7 +55,7 @@ config home  $OC_LSP_CONFIG -> $XDG_CONFIG_HOME/oc-lsp -> ~/.config/oc-lsp
 ## Quick start
 
 ```bash
-oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (score 6, floor 2)
+oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (score 12, floor 2)
 oc-lsp on typescript --root ~/projekty/app --ttl 10m   # warm it for ten minutes
 lsp-diag ~/projekty/app/src/app.tsx                    # ~0.2 s instead of ~4 s
 oc-lsp list                                            # what is warm right now
@@ -88,7 +88,7 @@ The first `lsp-diag` call starts the daemon itself if nothing is running.
 
 ## `servers.json`
 
-`config/servers.example.json` is a ready-to-use map of 41 language servers, copied to
+`config/servers.example.json` is a ready-to-use map of 44 language servers, copied to
 `<config home>/servers.json` on first install. Commands are bare names resolved through `PATH`;
 replace them with absolute paths if your setup needs it.
 
@@ -103,21 +103,124 @@ Resolution order for the file: `$OC_LSP_SERVERS` → legacy `$LSP_JSON` →
 `<config home>/servers.json` → `./servers.json`.
 
 Pruning: delete entries for servers you do not have installed, and keep the first entry whose
-`extensionToLanguage` covers an extension — the first match wins. Entry `php` is intentionally
-absent from the example (it needs `intelephense`, which is not shipped with the common language
-packs); add it back if you install the binary.
+`extensionToLanguage` covers an extension — the first match wins. Every entry in the example map
+also has an `intents.json` record (a unit test asserts the two sets are equal), so a server you
+keep is reachable from `suggest` as well.
+
+### Supported servers
+
+44 entries, all present in both `servers.example.json` and `intents.json`:
+
+| Server | Command | Extensions |
+|---|---|---|
+| `pyright` | `pyright-langserver` | `.py`, `.pyi` |
+| `basedpyright` | `basedpyright-langserver` | `.py`, `.pyi` |
+| `pylsp` | `pylsp` | `.py`, `.pyi` |
+| `jedi-language-server` | `jedi-language-server` | `.py`, `.pyi` |
+| `ty` | `ty` | `.py`, `.pyi` |
+| `typescript` | `typescript-language-server` | `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` |
+| `vue` | `vue-language-server` | `.vue` |
+| `svelte` | `svelteserver` | `.svelte` |
+| `eslint` | `vscode-eslint-language-server` | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.vue`, `.svelte` |
+| `clangd` | `clangd` | `.c`, `.h`, `.cpp`, `.hpp`, `.cc`, `.cxx`, `.hh` |
+| `jdtls` | `jdtls` | `.java` |
+| `kotlin` | `kotlin-language-server` | `.kt`, `.kts` |
+| `asm-lsp` | `asm-lsp` | `.asm`, `.s` |
+| `bash` | `bash-language-server` | `.sh`, `.bash` |
+| `yaml` | `yaml-language-server` | `.yaml`, `.yml` |
+| `ansible` | `ansible-language-server` | `.yaml`, `.yml` |
+| `json` | `vscode-json-language-server` | `.json` |
+| `html` | `vscode-html-language-server` | `.html`, `.htm` |
+| `css` | `vscode-css-language-server` | `.css`, `.scss`, `.sass`, `.less` |
+| `css-language-server` | `css-language-server` | `.css`, `.scss`, `.sass`, `.less` |
+| `tailwindcss` | `tailwindcss-language-server` | `.html`, `.htm`, `.css`, `.scss`, `.less`, `.js`, `.jsx`, `.ts`, `.tsx`, `.vue`, `.svelte` |
+| `lua` | `lua-language-server` | `.lua` |
+| `rust` | `rust-analyzer` | `.rs` |
+| `terraform` | `terraform-ls` | `.tf`, `.tfvars` |
+| `gopls` | `gopls` | `.go` |
+| `php` | `phpactor` | `.php`, `.phtml` |
+| `ruby` | `ruby-lsp` | `.rb`, `.rake`, `.gemspec`, `.ru` |
+| `zls` | `zls` | `.zig` |
+| `taplo` | `taplo` | `.toml` |
+| `sqls` | `sqls` | `.sql` |
+| `markdown` | `vscode-markdown-language-server` | `.md`, `.markdown`, `.mdown`, `.mkd`, `.mdc` |
+| `marksman` | `marksman` | `.mdx` |
+| `esbonio` | `esbonio` | `.rst`, `.rest` |
+| `clojure-lsp` | `clojure-lsp` | `.clj`, `.cljs`, `.cljc`, `.edn` |
+| `perlnavigator` | `perlnavigator` | `.pl`, `.pm`, `.t` |
+| `fortls` | `fortls` | `.f`, `.for`, `.f77`, `.f90`, `.f95`, `.f03`, `.f08` |
+| `docker-langserver` | `docker-langserver` | `.dockerfile`, `.containerfile` |
+| `vim-language-server` | `vim-language-server` | `.vim`, `.vimrc` |
+| `prisma` | `prisma-language-server` | `.prisma` |
+| `csharp` | `csharp-ls` | `.cs` |
+| `astro` | `astro-ls` | `.astro` |
+| `texlab` | `texlab` | `.tex`, `.bib`, `.cls`, `.sty`, `.ltx` |
+| `xml` | `lemminx` | `.xml`, `.xsd`, `.xsl`, `.xslt`, `.csproj`, `.props`, `.targets`, `.plist` |
+| `biome` | `biome` | `.jsonc`, `.json5` |
+
+`kotlin`, `ruby` and `php` are wired to `kotlin-language-server`, `ruby-lsp` and `phpactor`
+(earlier releases shipped no `php` entry because `intelephense` is not part of the common
+language packs).
 
 ## `intents.json` and scoring
 
-`config/intents.json` maps prompts to servers. `oc-lsp suggest` scores with:
+`config/intents.json` maps prompts to servers. Each record has `keywords` (language, ecosystem and
+tool names), `weak` (weak signals — no file extensions), `extensions` (dotted extensions),
+`negative_keywords` (languages this server must not win) and optionally `no_auto` (armed only when
+named explicitly).
 
-- keyword hit: **+2**
-- weak hit: **+1**
-- server named explicitly in the prompt: **+5** (also unlocks `no_auto` entries)
-- a `negative_keywords` hit only suppresses a server whose score stays below 5
+`oc-lsp suggest` scores every record:
 
-Servers at or above `settings.score_floor` are candidates. The plugin additionally applies
-`settings.cap` (servers armed per session), `settings.ttl_minutes` and `settings.cooldown_minutes`.
+| Signal | Points |
+|---|---|
+| `keywords` hit (per matching keyword) | **+2** |
+| `weak` hit (per matching token) | **+1** |
+| a `extensions` entry matches a file name in the prompt, counted once per server | **+3** (`settings.extension_score`) |
+| the server name appears in the prompt | **+5**, also unlocks `no_auto` records |
+| `negative_keywords` hit | **−1** (`settings.negative_penalty`); the record is only dropped when it then falls below `score_floor` |
+
+The extension bonus is what decides close calls: `oprav chybu v main.py` scores `pyright 3`
+(keyword +2, extension +3, minus nothing) instead of sitting exactly on the floor. A negative hit is
+relative — it no longer zeroes the score, so a mixed prompt still returns something; an explicit
+name (+5) survives the subtraction for free.
+
+**Meta-guard.** Before scoring, if the text contains a `settings.meta_keywords` word (status,
+"why is it running", disable/stop) **and** no `settings.action_keywords` verb, `suggest` returns an
+empty list and nothing is armed. An action verb overrides the guard, so "vypni a oprav typescript"
+still scores.
+
+Servers at or above `settings.score_floor` (default **2**) are candidates; the plugin additionally
+applies `settings.cap` (servers armed per session), `settings.ttl_minutes` and
+`settings.cooldown_minutes`.
+
+### `settings`
+
+Defaults live in `config/intents.json` and are also compiled into the CLI, so a missing key is fine:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `score_floor` | `2` | minimum score for a candidate |
+| `extension_score` | `3` | points for one extension match, at most once per server |
+| `negative_penalty` | `1` | points subtracted per `negative_keywords` hit |
+| `meta_keywords` | stop/status words (`vypni`, `stop`, `status`, `proč`, `why`, `running`, …) | with no action keyword, these block arming |
+| `action_keywords` | action verbs (`oprav`, `fix`, `refaktor`, `napiš`, `implementuj`, `build`, `review`, …) | override the meta-guard |
+| `cap` | `2` | servers armed per session (plugin) |
+| `ttl_minutes` | `10` | TTL of a server armed by the plugin |
+| `cooldown_minutes` | `10` | wait before the same server is re-armed |
+| `suggest_timeout_ms` | `1500` | budget for one `suggest` call in the plugin |
+| `skip_if_running` | `true` | do not re-arm a server that is already warm |
+
+What the scoring means in practice:
+
+| Prompt | Result |
+|---|---|
+| `oprav chybu v main.py` | `pyright` 3 |
+| `plugins/mcp-activator.ts` | `typescript` 3 |
+| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 3, `pyright` 2 |
+| `kotlin` / `ruby` / `php endpoint` | `kotlin` 7 / `ruby` 7 / `php` 7 |
+| `proč běží pyright` | nothing (meta-guard) |
+| `vypni typescript server` | nothing (meta-guard) |
+| `makefile pro build` | `clangd` 1 — under the floor, so nothing gets armed |
 
 ## Plugin (OpenCode)
 
