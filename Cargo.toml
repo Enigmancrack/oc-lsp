@@ -1,6 +1,6 @@
 [package]
 name = "oc-lsp"
-version = "1.2.0"
+version = "1.2.1"
 edition = "2021"
 description = "Warm LSP diagnostics for coding agents: daemon, CLI, editor hooks"
 license = "MIT"

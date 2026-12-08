@@ -73,7 +73,7 @@ Když nic neběží, první `lsp-diag` si daemon spustí sám.
 | `oc-lsp off [<server>] [--all]` | Ukončí jeden server nebo celý pool. |
 | `oc-lsp list [--json]` | Obsah poolu: server, root, pid, idle sekundy, TTL, počet požadavků. |
 | `oc-lsp gc [--json]` | Zahodí záznamy, jejichž proces už nežije. |
-| `oc-lsp suggest "<text>" [--json] [--top N]` | Oskóruje text proti `intents.json` a vypíše nejlepší servery. |
+| `oc-lsp suggest "<text>" [--json] [--top N] [--explain]` | Oskóruje text proti `intents.json` a vypíše nejlepší servery. `--explain` přidá rozpad skóre po signálech. |
 | `oc-lsp status` | Stav daemona a poolu. |
 | `oc-lsp sleep` | Požádá daemona, aby po vyprázdnění poolu skončil. |
 | `oc-lsp gate` | Kontrakt pro harness: na stdin PreToolUse JSON, na stdout allow/deny. Při pádu serveru na startu je fail-closed. `LSP_GATE=off` vypne. |
@@ -86,6 +86,27 @@ Když nic neběží, první `lsp-diag` si daemon spustí sám.
   (výchozí 10 min) a po vyprázdnění poolu posedí `LSP_DAEMON_LINGER_MS` (výchozí 60 s).
 - `on` pro už teplý server+root nic nedělá, takže opakování z pluginu nic nestojí. `--force`
   zahřeje znovu (užitečné po změně configu).
+
+### `suggest --explain`
+
+`oc-lsp suggest "oprav chybu v main.py" --explain` vypíše návrhy jako obvykle a pod ně rozpad
+skóre pro každý server, který dal jakýkoli signál: `total` a body po jednotlivých signálech
+(`keyword`, `weak`, `extension`, `filename`, `name`, `negative`, `priority`), plus značku
+`[picked]` / `[skip: <důvod>]` (`no_auto` — zahřeje se jen při explicitním jmenování, negativ
+pod floorem, žádný signál). Kandidáti jsou seřazeni podle `total`, takže první řádek je vítěz.
+
+Doslovný výstup výše uvedeného příkazu (8 řádků, včetně prázdného):
+
+```text
+pyright 15
+
+score breakdown (floor 2):
+  pyright total=15 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=6  [picked]
+  ty total=14 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=5  [skip: no_auto]
+  basedpyright total=13 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=4  [skip: no_auto]
+  pylsp total=12 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=3  [skip: no_auto]
+  jedi-language-server total=11 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=2  [skip: no_auto]
+```
 
 ## `servers.json`
 
@@ -182,12 +203,20 @@ explicitním jmenování).
 | shoda v `keywords` (za každé odpovídající klíčové slovo) | **+2** |
 | shoda ve `weak` (za každý token) | **+1** |
 | přípona ze `extensions` odpovídá názvu souboru v promptu, jednou za server | **+3** (`settings.extension_score`) |
+| záznam z `filenames` odpovídá souborovému tokenu v promptu (`main.py`, `*.py`, `pyproject.toml`, `Cargo.toml`), jednou za server | **+4** (`settings.filename_score`) |
+| `priority` serveru (per-server v `intents.json`) | **+`priority` × `settings.priority_weight`** (výchozí `1`), a to jen u kandidátů, jejichž base skóre je už **> 0**. Je to čistě aditivní bod, **ne tie-break** — sám o sobě nikdy server nezahřeje |
 | jméno serveru je v promptu | **+5**, odemkne i záznamy s `no_auto` |
 | shoda v `negative_keywords` | **−1** (`settings.negative_penalty`); záznam vypadne, jen když pak spadne pod `score_floor` |
 
-Bonus za příponu rozhoduje těsné případy: `oprav chybu v main.py` dá `pyright 3` (keyword +2,
-přípona +3), místo aby to sedělo přesně na flooru. Negativ je relativní — už neskóruje na nulu,
-takže smíšený prompt pořád něco vrátí; explicitní jméno (+5) odečet přežije.
+Bonus za soubor a za `priority` rozhodují těsné případy mezi servery stejného jazyka:
+`oprav chybu v main.py` dá `pyright 15` (keyword +2, přípona +3, filename +4, priority +6).
+Shoda ve `filenames` přidá `settings.filename_score` bodů jednou za server a `priority` se přičítá
+jen kandidátům, kteří už mají base skóre **> 0** — aditivně, ne jako tie-break, takže rozšiřuje
+náskok, místo aby řadil servery, které nic neskórovaly. Všech pět pythoních serverů dostane stejné
+body za keyword/příponu/filename (`ty` 14, `basedpyright` 13, `pylsp` 12, `jedi-language-server` 11),
+takže je odděluje `priority` — a nic jiného; čtyři `no_auto` zůstanou `[skip: no_auto]`, dokud je
+explicitně nejmenuješ. Negativ je relativní — už neskóruje na nulu, takže smíšený prompt pořád něco
+vrátí; explicitní jméno (+5) odečet přežije.
 
 **Meta-guard.** Ještě před skórováním: když text obsahuje slovo ze `settings.meta_keywords` (stav,
 „proč to běží", vypnutí/zastavení) **a** zároveň žádné sloveso ze `settings.action_keywords`,
@@ -205,6 +234,8 @@ Výchozí hodnoty jsou v `config/intents.json` a zároveň zabudované v CLI, ta
 |---|---|---|
 | `score_floor` | `2` | minimální skóre kandidáta |
 | `extension_score` | `3` | body za jednu shodu přípony, nejvýš jednou za server |
+| `filename_score` | `4` | body za jednu shodu v `filenames` (`main.py`, `*.py`, `pyproject.toml`), nejvýš jednou za server |
+| `priority_weight` | `1` | násobek `priority` serveru; prioritní body se přičítají jen kandidátům s base skóre > 0 — aditivně, ne tie-break |
 | `negative_penalty` | `1` | body odečtené za shodu v `negative_keywords` |
 | `meta_keywords` | slova stavu/vypnutí (`vypni`, `stop`, `status`, `proč`, `why`, `running`, …) | bez akčního slovesa blokují zahřátí |
 | `action_keywords` | akční slovesa (`oprav`, `fix`, `refaktor`, `napiš`, `implementuj`, `build`, `review`, …) | přebíjejí meta-guard |
@@ -218,18 +249,18 @@ Co to znamená v praxi:
 
 | Prompt | Výsledek |
 |---|---|
-| `oprav chybu v main.py` | `pyright` 3 |
-| `plugins/mcp-activator.ts` | `typescript` 3 |
-| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 3, `pyright` 2 |
-| `kotlin` / `ruby` / `php endpoint` | `kotlin` 7 / `ruby` 7 / `php` 7 |
+| `oprav chybu v main.py` | `pyright` 15 |
+| `plugins/mcp-activator.ts` | `typescript` 15 |
+| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 14, `pyright` 8 |
+| `kotlin` / `ruby` / `php endpoint` | `kotlin` 12 / `ruby` 12 / `php` 12 |
 | `proč běží pyright` | prázdno (meta-guard) |
 | `vypni typescript server` | prázdno (meta-guard) |
-| `makefile pro build` | `clangd` 1 — pod floorem, takže se nic nezahřeje |
+| `makefile pro build` | prázdno — všechny servery zůstanou pod floorem, takže se nic nezahřeje |
 
 ## Evaluace
 
-`config/eval-prompts.json` je trénovací a evaluační sada pro `oc-lsp suggest`: 120+ promptů česky
-i anglicky, rozdělených po jazykových rodinách. Záznam má tvar
+`config/eval-prompts.json` je trénovací a evaluační sada pro `oc-lsp suggest`: **142 promptů** česky
+i anglicky (18 meta, 124 skórovaných), rozdělených po jazykových rodinách. Záznam má tvar
 `{"text": "...", "expect": "<server>"}`, kde `expect` je server, který musí prompt vyhrát na top-1;
 meta prompty („proč běží pyright", „vypni typescript") mají `"expect": null` a nesmí nic zahřát.
 Sada pokrývá všechny servery z `intents.json` — přirozené prompty, prompty s příponou souboru,
@@ -249,8 +280,16 @@ Spuštění a vypsaná přesnost:
 cargo test -- --nocapture eval_golden_accuracy
 ```
 
-Test vypisuje `accuracy N%` při každém běhu, takže ten řádek je číslo, které se cituje po každé
-změně `intents.json`; pokles pod 95 % nebo jediný zahřátý meta prompt shodí build.
+Aktuální výsledek na `config/intents.json` ve v1.2.1:
+
+```text
+golden accuracy: 100.00% (124/124), meta_armed=0/18
+```
+
+Sada má 142 promptů, z toho 18 meta a 124 skórovaných — všech 124 trefí očekávaný server na top-1
+a žádný meta prompt nic nezahřeje. Test ten řádek `golden accuracy` vypisuje při každém běhu, takže
+je to číslo, které se cituje po každé změně `intents.json`; pokles pod 95 % nebo jediný zahřátý meta
+prompt shodí build.
 
 ## Plugin (OpenCode)
 

@@ -55,7 +55,7 @@ config home  $OC_LSP_CONFIG -> $XDG_CONFIG_HOME/oc-lsp -> ~/.config/oc-lsp
 ## Quick start
 
 ```bash
-oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (score 12, floor 2)
+oc-lsp suggest "oprav typescript chybu v src/app.tsx"   # -> typescript  (score 22, floor 2)
 oc-lsp on typescript --root ~/projekty/app --ttl 10m   # warm it for ten minutes
 lsp-diag ~/projekty/app/src/app.tsx                    # ~0.2 s instead of ~4 s
 oc-lsp list                                            # what is warm right now
@@ -72,7 +72,7 @@ The first `lsp-diag` call starts the daemon itself if nothing is running.
 | `oc-lsp off [<server>] [--all]` | Kill one server or every server in the pool. |
 | `oc-lsp list [--json]` | Pool contents: server, root, pid, idle seconds, TTL, request count. |
 | `oc-lsp gc [--json]` | Drop entries whose process died. |
-| `oc-lsp suggest "<text>" [--json] [--top N]` | Score the text against `intents.json` and print the best servers. |
+| `oc-lsp suggest "<text>" [--json] [--top N] [--explain]` | Score the text against `intents.json` and print the best servers. `--explain` appends the per-signal score breakdown. |
 | `oc-lsp status` | Daemon + pool status. |
 | `oc-lsp sleep` | Ask the daemon to exit once the pool is empty. |
 | `oc-lsp gate` | Harness contract: reads a PreToolUse JSON event on stdin, prints allow/deny. Fail-closed when a server crashes on start. `LSP_GATE=off` disables it. |
@@ -85,6 +85,27 @@ The first `lsp-diag` call starts the daemon itself if nothing is running.
   (default 10 min) and lingers `LSP_DAEMON_LINGER_MS` (default 60 s) after the pool empties.
 - `on` for a server+root that is already warm is a no-op, so a plugin that repeats itself costs
   nothing. `--force` re-warms anyway (useful after a config change).
+
+### `suggest --explain`
+
+`oc-lsp suggest "oprav chybu v main.py" --explain` prints the suggestions as usual and then the
+full breakdown for every server that produced any signal: `total`, the points per signal
+(`keyword`, `weak`, `extension`, `filename`, `name`, `negative`, `priority`) and a
+`[picked]` / `[skip: <reason>]` marker (`no_auto` — armed only when named explicitly, negative
+under floor, no signal). Candidates are ordered by total, so the first line is what wins.
+
+Verbatim output of the command above (8 lines, blank line included):
+
+```text
+pyright 15
+
+score breakdown (floor 2):
+  pyright total=15 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=6  [picked]
+  ty total=14 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=5  [skip: no_auto]
+  basedpyright total=13 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=4  [skip: no_auto]
+  pylsp total=12 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=3  [skip: no_auto]
+  jedi-language-server total=11 keyword=2 weak=0 extension=3 filename=4 name=0 negative=0 priority=2  [skip: no_auto]
+```
 
 ## `servers.json`
 
@@ -182,13 +203,21 @@ named explicitly).
 | `keywords` hit (per matching keyword) | **+2** |
 | `weak` hit (per matching token) | **+1** |
 | a `extensions` entry matches a file name in the prompt, counted once per server | **+3** (`settings.extension_score`) |
+| a `filenames` entry matches a file token in the prompt (`main.py`, `*.py`, `pyproject.toml`, `Cargo.toml`), counted once per server | **+4** (`settings.filename_score`) |
+| the server's `priority` (per-server in `intents.json`) | **+`priority` × `settings.priority_weight`** (default `1`), added only to candidates whose base score is already **> 0**. It is plain addition, **not a tie-break**, so it never arms a server on its own |
 | the server name appears in the prompt | **+5**, also unlocks `no_auto` records |
 | `negative_keywords` hit | **−1** (`settings.negative_penalty`); the record is only dropped when it then falls below `score_floor` |
 
-The extension bonus is what decides close calls: `oprav chybu v main.py` scores `pyright 3`
-(keyword +2, extension +3, minus nothing) instead of sitting exactly on the floor. A negative hit is
-relative — it no longer zeroes the score, so a mixed prompt still returns something; an explicit
-name (+5) survives the subtraction for free.
+The filename hint plus `priority` are what decide close calls between servers of the same language:
+`oprav chybu v main.py` scores `pyright 15` (keyword +2, extension +3, filename +4, priority +6).
+A `filenames` match adds `settings.filename_score` points once per server, and `priority` is added
+only to candidates whose base score is already **> 0** — the addition is additive, not a tie-break,
+so it widens the margin instead of ordering servers that scored nothing. All five Python servers
+get the same keyword/extension/filename points (`ty` 14, `basedpyright` 13, `pylsp` 12,
+`jedi-language-server` 11), so `priority` — and nothing else — separates them; the four `no_auto`
+ones stay `[skip: no_auto]` unless named explicitly.
+A negative hit is relative — it no longer zeroes the score, so a mixed prompt still returns
+something; an explicit name (+5) survives the subtraction for free.
 
 **Meta-guard.** Before scoring, if the text contains a `settings.meta_keywords` word (status,
 "why is it running", disable/stop) **and** no `settings.action_keywords` verb, `suggest` returns an
@@ -207,6 +236,8 @@ Defaults live in `config/intents.json` and are also compiled into the CLI, so a 
 |---|---|---|
 | `score_floor` | `2` | minimum score for a candidate |
 | `extension_score` | `3` | points for one extension match, at most once per server |
+| `filename_score` | `4` | points for one `filenames` match (`main.py`, `*.py`, `pyproject.toml`), at most once per server |
+| `priority_weight` | `1` | multiplier for a server's `priority`; priority points are added only to candidates with base score > 0 — additive, not a tie-break |
 | `negative_penalty` | `1` | points subtracted per `negative_keywords` hit |
 | `meta_keywords` | stop/status words (`vypni`, `stop`, `status`, `proč`, `why`, `running`, …) | with no action keyword, these block arming |
 | `action_keywords` | action verbs (`oprav`, `fix`, `refaktor`, `napiš`, `implementuj`, `build`, `review`, …) | override the meta-guard |
@@ -220,22 +251,23 @@ What the scoring means in practice:
 
 | Prompt | Result |
 |---|---|
-| `oprav chybu v main.py` | `pyright` 3 |
-| `plugins/mcp-activator.ts` | `typescript` 3 |
-| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 3, `pyright` 2 |
-| `kotlin` / `ruby` / `php endpoint` | `kotlin` 7 / `ruby` 7 / `php` 7 |
+| `oprav chybu v main.py` | `pyright` 15 |
+| `plugins/mcp-activator.ts` | `typescript` 15 |
+| `oprav chybu v daemon/lsp-daemon.ts a python skript` | `typescript` 14, `pyright` 8 |
+| `kotlin` / `ruby` / `php endpoint` | `kotlin` 12 / `ruby` 12 / `php` 12 |
 | `proč běží pyright` | nothing (meta-guard) |
 | `vypni typescript server` | nothing (meta-guard) |
-| `makefile pro build` | `clangd` 1 — under the floor, so nothing gets armed |
+| `makefile pro build` | nothing — every server stays under the floor, so nothing gets armed |
 
 ## Evaluation
 
-`config/eval-prompts.json` is the training/eval set for `oc-lsp suggest`: 120+ prompts in Czech and
-English, split by language family. Each entry is `{"text": "...", "expect": "<server>"}`, where
-`expect` is the server the prompt must resolve to at top-1; meta prompts ("why is pyright running",
-"vypni typescript") carry `"expect": null` and must arm nothing. The set covers every server in
-`intents.json` — natural prompts, prompts naming a file extension, prompts with and without Czech
-diacritics, meta prompts, and a negative prompt where another language appears only as context.
+`config/eval-prompts.json` is the training/eval set for `oc-lsp suggest`: **142 prompts** in Czech
+and English (18 meta, 124 scored), split by language family. Each entry is
+`{"text": "...", "expect": "<server>"}`, where `expect` is the server the prompt must resolve to at
+top-1; meta prompts ("why is pyright running", "vypni typescript") carry `"expect": null` and must
+arm nothing. The set covers every server in `intents.json` — natural prompts, prompts naming a file
+extension, prompts with and without Czech diacritics, meta prompts, and a negative prompt where
+another language appears only as context.
 
 The Rust integration test `eval_golden_accuracy` (path built from `env!("CARGO_MANIFEST_DIR")`)
 runs the same scoring function as `suggest` and asserts:
@@ -250,8 +282,16 @@ Run it and read the accuracy it prints:
 cargo test -- --nocapture eval_golden_accuracy
 ```
 
-The test always prints `accuracy N%`, so that line is the number to quote after any change to
-`intents.json`; a drop below 95 % or a single armed meta prompt fails the build.
+Current result on `config/intents.json` at v1.2.1:
+
+```text
+golden accuracy: 100.00% (124/124), meta_armed=0/18
+```
+
+142 prompts in the set, 18 of them meta, 124 scored — all 124 resolve to the expected server at
+top-1 and no meta prompt arms anything. The test always prints that `golden accuracy` line, so it is
+the number to quote after any change to `intents.json`; a drop below 95 % or a single armed meta
+prompt fails the build.
 
 ## Plugin (OpenCode)
 
